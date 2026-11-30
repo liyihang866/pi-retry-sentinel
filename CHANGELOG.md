@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-30
+
+### Fixed
+
+- The report now reaches RPC/structured-chat hosts (Orca chat, ACP). Previously the summary went only through `ui.notify`, which is a fire-and-forget JSON-RPC event those hosts discard — so the extension did its job invisibly. The summary is now also written to the session as a displayed custom message, which persists in the jsonl and renders in `agent read`. TUI and print/JSON behavior is unchanged.
+
 ## [0.1.0] - 2026-11-25
 
 ### Added
@@ -25,5 +31,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 Those change the cost and safety story and are not in this release.
 
-[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/liyihang866/pi-retry-sentinel/releases/tag/v0.1.0

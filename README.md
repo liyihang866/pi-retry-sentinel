@@ -41,7 +41,9 @@ When the last two timeout-like failures share a signature, remaining retries are
 Stopped early: 2 failures share one signature. Remaining retries were cancelled.
 ```
 
-In the TUI this is a notification. In `--print` and JSON mode it goes to stderr.
+In the TUI this is a notification. In `--print` and JSON mode it goes to stderr. In
+RPC/structured-chat hosts (Orca chat, ACP) it is written into the session as a visible
+message, so it stays in the transcript and survives in the jsonl.
 
 If the failures do not match, pi keeps its normal retry. If you pressed Escape, or the run recovered — silence.
 

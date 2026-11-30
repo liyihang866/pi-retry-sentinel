@@ -93,6 +93,22 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 		else console.error(`[retry-sentinel] ${text}`);
 	}
 
+	/**
+	 * Persist the report as a visible session message.
+	 *
+	 * `ui.notify` is fire-and-forget JSON-RPC in RPC/structured-chat hosts
+	 * (Orca chat, ACP): it is not rendered and never reaches the session file.
+	 * A displayed custom message does both — it stays in the jsonl and shows
+	 * up in `agent read`. No `triggerTurn`, so this never starts a new run.
+	 */
+	function record(text: string): void {
+		pi.sendMessage({
+			customType: "retry-sentinel",
+			content: text,
+			display: true,
+		});
+	}
+
 	pi.registerCommand("retry-sentinel", {
 		description: "Show or change retry-sentinel (threshold, early stop)",
 		getArgumentCompletions: (prefix) => {
@@ -232,6 +248,8 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 			);
 		}
 
-		report(lines.join("\n"));
+		const summary = lines.join("\n");
+		report(summary);
+		record(summary);
 	});
 }
