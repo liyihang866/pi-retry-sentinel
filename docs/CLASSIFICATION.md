@@ -2,7 +2,7 @@
 
 Every pattern in pi's own retry classifier, and what this project does with it.
 
-Generated from `test/pi-classification.ts` against `@earendil-works/pi-ai@1.6.1`. Do not edit by hand — run `npm run classification`.
+Generated from `test/pi-classification.ts` against `@earendil-works/pi-ai@1.8.0`. Do not edit by hand — run `npm run classification`.
 
 ## The criterion
 
@@ -32,14 +32,14 @@ spelling appears, ask the question again rather than adding a regex.
 
 | | Count |
 |---|---|
-| Patterns in pi-ai 1.6.1 | 76 |
+| Patterns in pi-ai 1.8.0 | 79 |
 | → `stop` | 10 |
-| → `report` | 32 |
-| → `ignore` | 34 |
+| → `report` | 33 |
+| → `ignore` | 36 |
 | Basis `evidence` | 10 |
-| Basis `semantics` | 61 |
+| Basis `semantics` | 64 |
 | Basis `none` | 5 |
-| Where the shipped code disagrees with this table | 35 |
+| Where the shipped code disagrees with this table | 36 |
 
 ## Counted, and the retry is cancelled (`stop`)
 
@@ -75,33 +75,34 @@ be. Implementing `report` is tracked as the next behaviour change.
 | 3 | `upstream_stream_read_error` | `report` | semantics | The gateway's read from upstream broke. A new connection may land elsewhere. | `ignore` **≠** |
 | 4 | `stream was interrupted` | `report` | semantics | Tokens were already generated and billed. Worth reporting; not worth forbidding a retry. | `ignore` **≠** |
 | 5 | `http/?2 stream failed` | `report` | semantics | An HTTP/2 stream died mid-flight; the session can be re-established. | `ignore` **≠** |
-| 6 | `connection.?closed` | `report` | semantics | Closed mid-response. The next attempt opens a new connection. | `ignore` **≠** |
-| 7 | `other side closed` | `report` | semantics | The peer hung up mid-stream. A new connection may be accepted. | `ignore` **≠** |
-| 8 | `connection.?lost` | `report` | semantics | Lost mid-flight. Nothing proves the next connection will also drop. | `ignore` **≠** |
-| 9 | `socket hang up` | `report` | semantics | Node's wording for a socket closed before a response; often per-connection. | `stop` **≠** |
-| 10 | `socket connection was closed` | `report` | semantics | The socket closed during the exchange. Worth reporting, not worth forbidding. | `stop` **≠** |
-| 11 | `upstream.?connect` | `report` | semantics | Codex's raw-fetch wording for a connection that never settled. | `ignore` **≠** |
-| 12 | `ended without` | `report` | semantics | A stream that stopped early. | `ignore` **≠** |
-| 13 | `stream ended before message_stop` | `report` | semantics | Anthropic's stream stopped before its terminal event. A retry restarts it. | `ignore` **≠** |
-| 14 | `stream ended before a terminal response event` | `report` | semantics | The same event in the Responses API wording. | `ignore` **≠** |
-| 15 | `http2 request did not get a response` | `report` | semantics | An HTTP/2 session that died before answering. | `ignore` **≠** |
-| 16 | `provider finish_reason: error` | `report` | semantics | A provider-side mid-stream failure, surfaced as a finish reason. | `ignore` **≠** |
-| 17 | `provider stopped with: error` | `report` | semantics | Mistral's wording for the same thing. | `ignore` **≠** |
-| 18 | `returned an empty response` | `report` | semantics | OpenRouter: the provider gave up. | `ignore` **≠** |
-| 19 | `stopped before completing the response` | `report` | semantics | The provider gave up mid-answer. It may not give up twice. | `ignore` **≠** |
-| 20 | `stream disconnected before completion` | `report` | semantics | Codex CLI mid-stream disconnect. | `ignore` **≠** |
-| 21 | `cut short after the reply had begun` | `report` | semantics | A relayed Anthropic stream that was truncated. | `ignore` **≠** |
-| 22 | `ended the response before it was complete` | `report` | semantics | An SSE error frame without a status code. | `ignore` **≠** |
-| 23 | `reported a failure while generating the response` | `report` | semantics | A mid-generation failure relayed by a gateway. | `ignore` **≠** |
-| 24 | `pending stream has been canceled` | `report` | semantics | ERR_HTTP2_STREAM_CANCEL after a session timeout. | `ignore` **≠** |
-| 25 | `websocket.?closed` | `report` | semantics | A websocket transport closing is not a route that is down. | `ignore` **≠** |
-| 26 | `websocket.?error` | `report` | semantics | A websocket transport error, not a routing verdict. | `ignore` **≠** |
-| 27 | `EAI_AGAIN` | `report` | semantics | Temporary failure in name resolution — the one DNS error that can heal, unlike ENOTFOUND. | `stop` **≠** |
-| 28 | `network.?error` | `report` | none | Too vague to decide: a wifi blip and a dead gateway read the same. Needs samples. | `ignore` **≠** |
-| 29 | `connection.?error` | `report` | none | Vague: could be a refused socket or a transient blip. No sample to decide. | `ignore` **≠** |
-| 30 | `fetch failed` | `report` | none | undici's outer wrapper. The real cause is one level down, so this string alone decides nothing. | `stop` **≠** |
-| 31 | `request to \S+ failed, reason:` | `report` | none | node-fetch's wrapper, with the reason often empty. | `ignore` **≠** |
-| 32 | `terminated` | `report` | none | A bare word. Could be a TLS abort or a process exit. | `ignore` **≠** |
+| 6 | `upstream.?sse.?stream.?failed` | `report` | semantics | The gateway's SSE relay to its own upstream broke mid-response. A new connection may not. | `ignore` **≠** |
+| 7 | `connection.?closed` | `report` | semantics | Closed mid-response. The next attempt opens a new connection. | `ignore` **≠** |
+| 8 | `other side closed` | `report` | semantics | The peer hung up mid-stream. A new connection may be accepted. | `ignore` **≠** |
+| 9 | `connection.?lost` | `report` | semantics | Lost mid-flight. Nothing proves the next connection will also drop. | `ignore` **≠** |
+| 10 | `socket hang up` | `report` | semantics | Node's wording for a socket closed before a response; often per-connection. | `stop` **≠** |
+| 11 | `socket connection was closed` | `report` | semantics | The socket closed during the exchange. Worth reporting, not worth forbidding. | `stop` **≠** |
+| 12 | `upstream.?connect` | `report` | semantics | Codex's raw-fetch wording for a connection that never settled. | `ignore` **≠** |
+| 13 | `ended without` | `report` | semantics | A stream that stopped early. | `ignore` **≠** |
+| 14 | `stream ended before message_stop` | `report` | semantics | Anthropic's stream stopped before its terminal event. A retry restarts it. | `ignore` **≠** |
+| 15 | `stream ended before a terminal response event` | `report` | semantics | The same event in the Responses API wording. | `ignore` **≠** |
+| 16 | `http2 request did not get a response` | `report` | semantics | An HTTP/2 session that died before answering. | `ignore` **≠** |
+| 17 | `provider finish_reason: error` | `report` | semantics | A provider-side mid-stream failure, surfaced as a finish reason. | `ignore` **≠** |
+| 18 | `provider stopped with: error` | `report` | semantics | Mistral's wording for the same thing. | `ignore` **≠** |
+| 19 | `returned an empty response` | `report` | semantics | OpenRouter: the provider gave up. | `ignore` **≠** |
+| 20 | `stopped before completing the response` | `report` | semantics | The provider gave up mid-answer. It may not give up twice. | `ignore` **≠** |
+| 21 | `stream disconnected before completion` | `report` | semantics | Codex CLI mid-stream disconnect. | `ignore` **≠** |
+| 22 | `cut short after the reply had begun` | `report` | semantics | A relayed Anthropic stream that was truncated. | `ignore` **≠** |
+| 23 | `ended the response before it was complete` | `report` | semantics | An SSE error frame without a status code. | `ignore` **≠** |
+| 24 | `reported a failure while generating the response` | `report` | semantics | A mid-generation failure relayed by a gateway. | `ignore` **≠** |
+| 25 | `pending stream has been canceled` | `report` | semantics | ERR_HTTP2_STREAM_CANCEL after a session timeout. | `ignore` **≠** |
+| 26 | `websocket.?closed` | `report` | semantics | A websocket transport closing is not a route that is down. | `ignore` **≠** |
+| 27 | `websocket.?error` | `report` | semantics | A websocket transport error, not a routing verdict. | `ignore` **≠** |
+| 28 | `EAI_AGAIN` | `report` | semantics | Temporary failure in name resolution — the one DNS error that can heal, unlike ENOTFOUND. | `stop` **≠** |
+| 29 | `network.?error` | `report` | none | Too vague to decide: a wifi blip and a dead gateway read the same. Needs samples. | `ignore` **≠** |
+| 30 | `connection.?error` | `report` | none | Vague: could be a refused socket or a transient blip. No sample to decide. | `ignore` **≠** |
+| 31 | `fetch failed` | `report` | none | undici's outer wrapper. The real cause is one level down, so this string alone decides nothing. | `stop` **≠** |
+| 32 | `request to \S+ failed, reason:` | `report` | none | node-fetch's wrapper, with the reason often empty. | `ignore` **≠** |
+| 33 | `terminated` | `report` | none | A bare word. Could be a TLS abort or a process exit. | `ignore` **≠** |
 
 ## Ignored (`ignore`)
 
@@ -118,21 +119,23 @@ pi already has a path for these, and waiting is part of it.
 | 7 | `rate.?limit` | `ignore` | evidence | pi backs off and often recovers. Counting this would fight it. | `ignore` |
 | 8 | `too many requests` | `ignore` | semantics | The 429 body. | `ignore` |
 | 9 | `rate increased too quickly` | `ignore` | semantics | A throttle, with the remedy built in. | `ignore` |
-| 10 | `(?<![a-z0-9])(?:429\|500\|502\|503\|504\|520\|524\|525)(?![a-z0-9])` | `ignore` | evidence | All capacity or transient gateway statuses. 520/524/525 are Cloudflare while the origin restarts. | `ignore` |
-| 11 | `service.?(?:is.?)?(?:temporarily.?)?unavailable` | `ignore` | semantics | The word 'temporarily' is in the message. | `ignore` |
-| 12 | `provider.?(?:is.?)?temporarily.?unavailable` | `ignore` | semantics | The word 'temporarily' is the provider saying it will come back. | `ignore` |
-| 13 | `server.?error` | `ignore` | semantics | A 5xx class. pi retries it; that is the correct response. | `ignore` |
-| 14 | `internal.?error` | `ignore` | semantics | A 5xx class failure. The server may well answer the next attempt. | `ignore` |
-| 15 | `provider.?returned.?(?:an.?)?error` | `ignore` | evidence | OpenRouter's wrapper. In every sample here it wrapped a rate limit, not a dead route. | `ignore` |
-| 16 | `websocket.?connection.?limit.?reached` | `ignore` | semantics | pi's own comment: a retry opens a fresh connection with a fresh limit. | `ignore` |
-| 17 | `retry delay` | `ignore` | semantics | A control-flow marker for pi's backoff, not a failure cause. | `ignore` |
-| 18 | `you can retry your request` | `ignore` | semantics | The gateway is asking for the retry. Do not cancel it. | `ignore` |
-| 19 | `try your request again` | `ignore` | semantics | The provider is asking for the retry in its own words. | `ignore` |
-| 20 | `please retry your request` | `ignore` | semantics | Explicit retry guidance; cancelling it would contradict the provider. | `ignore` |
-| 21 | `repeat the request later` | `ignore` | semantics | An explicit instruction to retry after a delay. | `ignore` |
-| 22 | `ResourceExhausted` | `ignore` | semantics | gRPC's quota status. The remedy is more quota. | `ignore` |
-| 23 | `subscription_sharing_usage_unavailable` | `ignore` | semantics | A plan-level availability state. | `ignore` |
-| 24 | `subscription_sharing_user_unavailable` | `ignore` | semantics | A plan-level availability state, not a network path. | `ignore` |
+| 10 | `^throttling error:` | `ignore` | semantics | Bedrock's ThrottlingException prefix. A throttle by name; waiting is the fix. | `ignore` |
+| 11 | `(?<![a-z0-9])(?:429\|500\|502\|503\|504\|520\|524\|525)(?![a-z0-9])` | `ignore` | evidence | All capacity or transient gateway statuses. 520/524/525 are Cloudflare while the origin restarts. | `ignore` |
+| 12 | `service.?(?:is.?)?(?:temporarily.?)?unavailable` | `ignore` | semantics | The word 'temporarily' is in the message. | `ignore` |
+| 13 | `provider.?(?:is.?)?temporarily.?unavailable` | `ignore` | semantics | The word 'temporarily' is the provider saying it will come back. | `ignore` |
+| 14 | `server.?error` | `ignore` | semantics | A 5xx class. pi retries it; that is the correct response. | `ignore` |
+| 15 | `internal.?error` | `ignore` | semantics | A 5xx class failure. The server may well answer the next attempt. | `ignore` |
+| 16 | `provider.?returned.?(?:an.?)?error` | `ignore` | evidence | OpenRouter's wrapper. In every sample here it wrapped a rate limit, not a dead route. | `ignore` |
+| 17 | `websocket.?connection.?limit.?reached` | `ignore` | semantics | pi's own comment: a retry opens a fresh connection with a fresh limit. | `ignore` |
+| 18 | `provider stopped with: malformed_response` | `ignore` | semantics | Gemini's transient MALFORMED_RESPONSE stop. The next attempt usually parses; nothing is structurally wrong. | `ignore` |
+| 19 | `retry delay` | `ignore` | semantics | A control-flow marker for pi's backoff, not a failure cause. | `ignore` |
+| 20 | `you can retry your request` | `ignore` | semantics | The gateway is asking for the retry. Do not cancel it. | `ignore` |
+| 21 | `try your request again` | `ignore` | semantics | The provider is asking for the retry in its own words. | `ignore` |
+| 22 | `please retry your request` | `ignore` | semantics | Explicit retry guidance; cancelling it would contradict the provider. | `ignore` |
+| 23 | `repeat the request later` | `ignore` | semantics | An explicit instruction to retry after a delay. | `ignore` |
+| 24 | `ResourceExhausted` | `ignore` | semantics | gRPC's quota status. The remedy is more quota. | `ignore` |
+| 25 | `subscription_sharing_usage_unavailable` | `ignore` | semantics | A plan-level availability state. | `ignore` |
+| 26 | `subscription_sharing_user_unavailable` | `ignore` | semantics | A plan-level availability state, not a network path. | `ignore` |
 
 ## pi refuses to retry these at all
 
@@ -166,6 +169,7 @@ counting a quota error as a transport failure.
 | `upstream_stream_read_error` | `report` | `ignore` | semantics |
 | `stream was interrupted` | `report` | `ignore` | semantics |
 | `http/?2 stream failed` | `report` | `ignore` | semantics |
+| `upstream.?sse.?stream.?failed` | `report` | `ignore` | semantics |
 | `connection.?closed` | `report` | `ignore` | semantics |
 | `other side closed` | `report` | `ignore` | semantics |
 | `connection.?lost` | `report` | `ignore` | semantics |

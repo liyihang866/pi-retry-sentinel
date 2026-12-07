@@ -52,7 +52,7 @@ export interface Verdict_ {
 	evidence?: string;
 }
 
-export const PI_AI_VERSION_AT_SNAPSHOT = "1.6.1";
+export const PI_AI_VERSION_AT_SNAPSHOT = "1.8.0";
 
 /** pi refuses to retry these at all. We must never count them. */
 export const NON_RETRYABLE: Verdict_[] = [
@@ -178,6 +178,13 @@ export const RETRYABLE: Verdict_[] = [
 		verdict: "ignore",
 		basis: "semantics",
 		reason: "A throttle, with the remedy built in.",
+	},
+	{
+		pattern: "^throttling error:",
+		verdict: "ignore",
+		basis: "semantics",
+		reason:
+			"Bedrock's ThrottlingException prefix. A throttle by name; waiting is the fix.",
 	},
 	{
 		pattern: "(?<![a-z0-9])(?:429|500|502|503|504|520|524|525)(?![a-z0-9])",
@@ -338,6 +345,13 @@ export const RETRYABLE: Verdict_[] = [
 		reason: "An HTTP/2 stream died mid-flight; the session can be re-established.",
 	},
 	{
+		pattern: "upstream.?sse.?stream.?failed",
+		verdict: "report",
+		basis: "semantics",
+		reason:
+			"The gateway's SSE relay to its own upstream broke mid-response. A new connection may not.",
+	},
+	{
 		pattern: "connection.?closed",
 		verdict: "report",
 		basis: "semantics",
@@ -408,6 +422,13 @@ export const RETRYABLE: Verdict_[] = [
 		verdict: "report",
 		basis: "semantics",
 		reason: "Mistral's wording for the same thing.",
+	},
+	{
+		pattern: "provider stopped with: malformed_response",
+		verdict: "ignore",
+		basis: "semantics",
+		reason:
+			"Gemini's transient MALFORMED_RESPONSE stop. The next attempt usually parses; nothing is structurally wrong.",
 	},
 	{
 		pattern: "returned an empty response",
