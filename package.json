@@ -43,7 +43,8 @@
 	},
 	"scripts": {
 		"check": "tsc -p .",
-		"test": "node --test \"test/*.test.ts\""
+		"test": "node --test \"test/*.test.ts\"",
+		"provenance": "node scripts/provenance.mjs"
 	},
 	"devDependencies": {
 		"@types/node": "^22.0.0",

@@ -137,13 +137,21 @@ Does not touch provider selection, tools, skills, or session format.
 ```bash
 npm install
 npm run check
+npm test
+npm run provenance   # optional; needs ~/.pi/agent/sessions
 ```
 
 `check` type-checks against the published pi 1.6 declaration files. There is no build; pi loads the TypeScript source.
 
+`npm test` runs 41 cases over the classifier and the signature. Every case is tagged by where it came from — `REAL`, `SEEN` or `SYNTHETIC` — and `npm run provenance` checks the tag against real session files, so a fabricated `REAL` case fails. It also prints every distinct real error with its verdict.
+
+The reason for that ceremony is worth reading before you send a patch: [docs/EVIDENCE.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/EVIDENCE.md). The short version: this project shipped a suite that claimed every string came from a real session when eight of twenty-one were invented, and the invention hid a real hole in the classifier. A test whose input came from the same head as the code cannot fail for the reason that matters.
+
 ## Origin
 
 Out of a real incident: an image request into a gateway that hung, pi retried the identical 288 KB payload twelve times at 300 seconds each, and the only record was the session JSONL. This extension is the part of that problem a user-space extension can fix without sending extra requests or mutating payloads.
+
+The first release knew only Node's spelling of a dead connection (`ECONNREFUSED`, `ECONNRESET`). The incident history on the same machine also held Go's (`dial tcp … connection refused`) and DNS's (`getaddrinfo ENOTFOUND …`), which the classifier ignored for two versions. That gap is why the evidence rules above exist.
 
 ## License
 

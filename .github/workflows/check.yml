@@ -15,3 +15,6 @@ jobs:
       - run: npm install --no-package-lock
       - run: npm run check
       - run: npm test
+      # npm run provenance needs ~/.pi/agent/sessions and cannot run here.
+      # It exits 2 with an explanation rather than passing silently; see
+      # docs/EVIDENCE.md.

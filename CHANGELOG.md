@@ -17,7 +17,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `npm test`: 34 cases over the classifier and the signature. Each case is labelled by provenance — `REAL` (copied from an `errorMessage` in a real session file on this machine), `SEEN` (a real string that has not yet arrived as a model error), or `SYNTHETIC` (not observed; a plausible spelling kept so it cannot regress silently). CI runs `check` and `test`.
+- `npm test`: 41 cases over the classifier and the signature. Every case is tagged by provenance and the tag is machine-checked — see [docs/EVIDENCE.md](docs/EVIDENCE.md). CI runs `check` and `test`.
+- `npm run provenance`: audits the suite against the session files it claims to come from. A `REAL` case that is not in any session file fails the check. It also prints every distinct real error with its verdict, which is how the two holes below were found.
+
+### Why this release is late by a version
+
+The first draft of this release shipped a test suite whose CHANGELOG entry claimed every string came from a real session. Eight of twenty-one were invented. Nothing checked the claim, and the invented cases did not cover `no route to host`, which the classifier was missing. The suite is now tagged `REAL` / `SEEN` / `SYNTHETIC` and the tags are verified, because a test whose input came from the same head as the code cannot fail for the reason that matters.
 
 ## [0.1.1] - 2026-11-30
 

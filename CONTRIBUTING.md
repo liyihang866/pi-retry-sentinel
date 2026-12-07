@@ -20,11 +20,21 @@ Please do not open issues or pull requests against [earendil-works/pi](https://g
 ```bash
 npm install
 npm run check
+npm test
+npm run provenance   # optional; needs ~/.pi/agent/sessions
 ```
 
 There is no build. pi loads `extensions/retry-sentinel.ts` as TypeScript. `check` must pass against the published pi 1.6 types.
 
 Behavior is configured with environment variables (`PI_RETRY_SENTINEL_MIN_FAILURES`, `PI_RETRY_SENTINEL_NO_STOP`, `PI_RETRY_SENTINEL_OFF`) and the `/retry-sentinel` command — see the README. Do not add a settings.json surface in a PR; that is a new feature.
+
+## Test inputs
+
+Every case in `test/cases.ts` carries a provenance tag, and `npm run provenance` checks that tag against real session files. Do not add a case without one, and do not label a case `REAL` because it looks like something a provider would say. If you have not seen it, it is `SYNTHETIC`, and saying so costs nothing.
+
+The reason is in [docs/EVIDENCE.md](docs/EVIDENCE.md): this project once shipped a suite that claimed every string came from a real session when eight of twenty-one were invented, and the invention hid a real gap in the classifier. A test whose input came from the same head as the code proves nothing about the world.
+
+If you find a misclassification, the useful artifact is not the patch. It is the `errorMessage` string, verbatim, from the session file where it happened.
 
 ## Reporting a bug
 
