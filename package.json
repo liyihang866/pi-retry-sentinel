@@ -1,6 +1,6 @@
 {
 	"name": "pi-retry-sentinel",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"description": "A sentinel for pi's retry loop: stop when the same cause repeats, and report the attempt history.",
 	"type": "module",
 	"keywords": [

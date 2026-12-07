@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-08
+
+### Fixed
+
+- Every error was being counted as a transport failure. `classify` was changed to return an `ignore` verdict instead of `null` for non-wall errors, but the `message_end` handler still checked for `null` — so the check never fired and quota, rate-limit and auth errors all joined the same-cause count. One real occurrence: a 429 `insufficient_quota` from OpenCode Zen was reported as "1 transport failure".
+
 ## [0.2.1] - 2026-12-08
 
 ### Fixed
@@ -100,7 +106,8 @@ The first draft of this release shipped a test suite whose CHANGELOG entry claim
 
 Those change the cost and safety story and are not in this release.
 
-[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.1...v0.1.2

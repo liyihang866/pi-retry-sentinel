@@ -245,7 +245,7 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 		}
 		const errorMessage = message.errorMessage;
 		const verdict = errorMessage ? classify(errorMessage) : null;
-		if (!errorMessage || !verdict) return;
+		if (!errorMessage || !verdict || verdict.verdict === "ignore") return;
 
 		// Collect the rows this project guessed at: a verdict with no real
 		// sample behind it. Local file only, off unless explicitly enabled.
