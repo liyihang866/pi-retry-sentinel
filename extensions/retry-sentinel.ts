@@ -1,7 +1,7 @@
 /**
  * pi-retry-sentinel
  *
- * Watches consecutive hang-like failures in a pi session.
+ * Watches consecutive transport failures in a pi session.
  *
  * When the last N failures share one signature, it cancels the remaining
  * retries — sending the same payload into the same wall again will not
@@ -38,7 +38,7 @@ const DEFAULT_MIN_FAILURES = envCount("PI_RETRY_SENTINEL_MIN_FAILURES", 2, 2);
 const DEFAULT_NO_STOP = process.env.PI_RETRY_SENTINEL_NO_STOP === "1";
 const DISABLED = process.env.PI_RETRY_SENTINEL_OFF === "1";
 
-function signatureOf(errorMessage: string): string {
+export function signatureOf(errorMessage: string): string {
 	return errorMessage
 		.replace(/\d+(\.\d+)?\s*(ms|s|sec|seconds|min)\b/gi, "<duration>")
 		.replace(/\(\d+\)/g, "")
@@ -47,23 +47,70 @@ function signatureOf(errorMessage: string): string {
 }
 
 /**
- * Only hang-like failures join the count.
+ * Only transport failures join the count.
  *
  * Rate limits, quota and context overflow already have a path in pi
  * (native retry and compaction). Counting them here would turn a normal
  * 429 backoff into a fake "same-cause hang".
  */
 const EXCLUDED =
-	/\b(?:429|too many requests|rate.?limit|insufficient_quota|quota exceeded|out of budget|billing|GoUsageLimitError|FreeUsageLimitError)\b/i;
+	/\b(?:429|too many requests|rate.?limit|insufficient_quota|quota exceeded|insufficient points|insufficient credits|out of budget|billing|GoUsageLimitError|FreeUsageLimitError)\b/i;
 const OVERFLOW =
 	/prompt (?:is )?too long|context window exceeded|exceeds the context window|request_too_large|maximum context length|too many tokens|token limit exceeded/i;
-const HANG_LIKE =
-	/timed?\s*out|operation was aborted|timeout|\beconn|\bsocket\b|\bnetwork\b|fetch failed|ECONNRESET|ETIMEDOUT|EPIPE/i;
 
-function isHangLike(errorMessage: string): boolean {
+/**
+ * Credentials will not fix themselves in five minutes, but they are also not
+ * a transport wall — the request never left. Kept out of the count so a
+ * signed-out provider reports as what it is.
+ */
+const AUTH =
+	/sign-in expired|sign in again|authentication_error|unauthorized|invalid api key|invalid_api_key|permission denied|not signed in|no auth method/i;
+
+/**
+ * A transport failure is deterministic: same endpoint, same route, same wall.
+ * Retrying it costs a full timeout and teaches nothing.
+ *
+ * One list, because providers do not agree on spelling. Node says
+ * `connect ECONNREFUSED 127.0.0.1:3425`; a Go gateway re-wrapping the same
+ * failure says `dial tcp 10.37.241.159:443: connect: connection refused`;
+ * a DNS failure arrives as `getaddrinfo ENOTFOUND host`. All three are the
+ * same wall, and all three are here.
+ */
+const TRANSPORT: RegExp[] = [
+	// timeouts and aborts
+	/timed?\s*out/i,
+	/operation was aborted/i,
+	/i\/o timeout/i,
+	/tls handshake timeout/i,
+	// Node socket errors
+	/\bECONN[A-Z]*\b/i,
+	/\bEPIPE\b/i,
+	/\bETIMEDOUT\b/i,
+	/\bEHOSTUNREACH\b/i,
+	/\bENETUNREACH\b/i,
+	// name resolution
+	/\bENOTFOUND\b/i,
+	/\bEAI_AGAIN\b/i,
+	/getaddrinfo/i,
+	/no such host/i,
+	// Go-style gateway errors
+	/dial tcp/i,
+	/connection refused/i,
+	/connection reset/i,
+	/connection closed/i,
+	/broken pipe/i,
+	/unexpected EOF/i,
+	// prose
+	/fetch failed/i,
+	/\bsocket\b/i,
+	/\bnetwork\b/i,
+];
+
+export function isTransportFailure(errorMessage: string): boolean {
 	if (EXCLUDED.test(errorMessage)) return false;
 	if (OVERFLOW.test(errorMessage)) return false;
-	return HANG_LIKE.test(errorMessage);
+	if (AUTH.test(errorMessage)) return false;
+	return TRANSPORT.some((pattern) => pattern.test(errorMessage));
 }
 
 function isSameCause(failures: FailureRecord[], n: number): boolean {
@@ -185,7 +232,7 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 			return;
 		}
 		const errorMessage = message.errorMessage;
-		if (!errorMessage || !isHangLike(errorMessage)) return;
+		if (!errorMessage || !isTransportFailure(errorMessage)) return;
 
 		failures.push({
 			signature: signatureOf(errorMessage),
@@ -199,7 +246,7 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 		stoppedByUs = true;
 		ctx.abort();
 		report(
-			`Stopped after ${failures.length} same-cause timeouts. Remaining retries cancelled.`,
+			`Stopped after ${failures.length} same-cause failures. Remaining retries cancelled.`,
 		);
 	});
 
@@ -218,7 +265,7 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 
 		const seconds = runStartAt > 0 ? (Date.now() - runStartAt) / 1000 : 0;
 		const lines = [
-			`${failures.length} timeout-like failure${failures.length === 1 ? "" : "s"} in ${seconds.toFixed(1)}s`,
+			`${failures.length} transport failure${failures.length === 1 ? "" : "s"} in ${seconds.toFixed(1)}s`,
 		];
 
 		const bySignature = new Map<string, number>();

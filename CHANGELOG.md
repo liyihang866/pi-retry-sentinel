@@ -6,6 +6,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-07
+
+### Fixed
+
+- Two families of deterministic failures no longer slip past the count. Both were found by reading real sessions, and both had already cost minutes:
+  - **Go-style gateway errors.** A gateway re-wrapping an upstream failure writes `dial tcp 10.37.241.159:443: connect: connection refused`, which does not contain `ECONN`. One session spent 342 seconds on four identical attempts. `dial tcp`, `connection refused`, `connection reset`, `connection closed`, `broken pipe` and `unexpected EOF` now count.
+  - **Name resolution.** `getaddrinfo ENOTFOUND xiaohuanxiong.com` and `no such host` are as final as a refused connection; DNS does not heal in five minutes. `ENOTFOUND`, `EAI_AGAIN`, `getaddrinfo`, `no such host`, `EHOSTUNREACH`, `ENETUNREACH`, `i/o timeout` and `tls handshake timeout` now count.
+- Auth failures are now explicitly excluded. `sign-in expired`, `authentication_error`, `unauthorized`, `invalid api key` and `not signed in` never join the count: the request never left, so there is no transport wall to report.
+
+### Added
+
+- `npm test`: 25 cases over the classifier and the signature, each string lifted from a real pi session file. CI runs `check` and `test`.
+
 ## [0.1.1] - 2026-11-30
 
 ### Fixed
@@ -31,6 +44,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 Those change the cost and safety story and are not in this release.
 
-[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/liyihang866/pi-retry-sentinel/releases/tag/v0.1.0

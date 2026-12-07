@@ -1,6 +1,6 @@
 {
 	"name": "pi-retry-sentinel",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "A sentinel for pi's retry loop: stop when the same cause repeats, and report the attempt history.",
 	"type": "module",
 	"keywords": [
@@ -42,11 +42,12 @@
 		"@earendil-works/pi-coding-agent": "*"
 	},
 	"scripts": {
-		"check": "tsc -p ."
+		"check": "tsc -p .",
+		"test": "node --test \"test/*.test.ts\""
 	},
 	"devDependencies": {
 		"@types/node": "^22.0.0",
-		"typescript": "^5.7.0"
+		"typescript": "^5.8.0"
 	},
 	"engines": {
 		"node": ">=20"

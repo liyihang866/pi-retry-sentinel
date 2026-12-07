@@ -30,11 +30,11 @@ This extension does both, and nothing else.
 
 While things work: nothing.
 
-When the last two timeout-like failures share a signature, remaining retries are cancelled and you get:
+When the last two transport failures share a signature, remaining retries are cancelled and you get:
 
 ```
 [retry-sentinel] Stopped after 2 same-cause timeouts. Remaining retries cancelled.
-[retry-sentinel] 2 timeout-like failures in 14.1s
+[retry-sentinel] 2 transport failures in 14.1s
 2 × Request timed out.: This operation was aborted
 6.0s — Request timed out.: This operation was aborted (20)
 6.0s — Request timed out.: This operation was aborted (20)
@@ -49,9 +49,19 @@ If the failures do not match, pi keeps its normal retry. If you pressed Escape, 
 
 ## How it decides
 
-**What counts as a hang.** Assistant errors that look like timeouts or dead connections: `timeout`, `aborted`, `ECONN*`, socket, network, fetch failed.
+**What counts as a hang.** Assistant errors that look like a dead connection, in either spelling providers use:
 
-**What does not.** Rate limits, quota, billing, context overflow. pi already has a retry path and a compaction path for those. Mixing a normal 429 backoff into this count would invent a hang that is not there.
+| Family | Examples |
+|---|---|
+| Timeouts and aborts | `timed out`, `operation was aborted`, `i/o timeout`, `tls handshake timeout` |
+| Node socket errors | `ECONNREFUSED`, `ECONNRESET`, `EPIPE`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH` |
+| Name resolution | `getaddrinfo`, `ENOTFOUND`, `EAI_AGAIN`, `no such host` |
+| Go-style gateway errors | `dial tcp`, `connection refused`, `connection reset`, `connection closed`, `broken pipe`, `unexpected EOF` |
+| Prose | `fetch failed`, `socket`, `network` |
+
+The Go and DNS rows are not decoration. A gateway that re-wraps an upstream failure writes `dial tcp 10.37.241.159:443: connect: connection refused`, which never contains `ECONN`; a dead resolver writes `getaddrinfo ENOTFOUND host`. Both are exactly as final as a refused socket, and both used to slip past this count.
+
+**What does not.** Rate limits, quota, billing, expired credentials, context overflow. pi already has a retry path and a compaction path for those. Mixing a normal 429 backoff into this count would invent a hang that is not there; counting a signed-out provider would report a transport wall that was never reached.
 
 **Same cause.** Durations are blanked into a signature, so `aborted (20)` and `aborted (35)` group together. `ECONNRESET` and `timeout` do not.
 

@@ -7,7 +7,9 @@
 		"noEmit": true,
 		"skipLibCheck": true,
 		"types": ["node"],
-		"isolatedModules": true
+		"isolatedModules": true,
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true
 	},
-	"include": ["extensions/**/*.ts"]
+	"include": ["extensions/**/*.ts", "test/**/*.ts"]
 }
