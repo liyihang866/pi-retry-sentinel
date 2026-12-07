@@ -131,36 +131,46 @@ if (quiet) process.exit(0);
 // printed, so a wrong verdict is visible instead of buried. The Go and DNS
 // holes in 0.1.1 were found exactly here, by reading this list.
 
-const { isTransportFailure } = await import(
+const { classify } = await import(
 	"../extensions/retry-sentinel.ts"
 );
 
-const counted = [];
-const ignored = [];
+// Three verdicts, not two. `isTransportFailure` is a boolean convenience for
+// the runtime; the audit needs to know whether a repetition would be *cancelled*
+// or only *reported*, because those are different decisions about the user's
+// money and time.
+const groups = { stop: [], report: [], ignore: [] };
 for (const [message, meta] of observed) {
-	(isTransportFailure(message) ? counted : ignored).push([meta, message]);
+	const verdict = classify(message).verdict;
+	groups[verdict].push([meta, message]);
 }
 const byCount = (a, b) => b[0].occurrences - a[0].occurrences;
+const print = (rows) => {
+	for (const [meta, message] of rows.sort(byCount)) {
+		console.log(
+			`  ${String(meta.occurrences).padStart(4)}× ${message.slice(0, 150).replace(/\n/g, " ")}`,
+		);
+	}
+};
 
-console.log(`\n=== counted (${counted.length} distinct) ===`);
-for (const [meta, message] of counted.sort(byCount)) {
-	console.log(
-		`  ${String(meta.occurrences).padStart(4)}× ${message.slice(0, 150).replace(/\n/g, " ")}`,
-	);
-}
+console.log(
+	`\n=== stop — retries would be cancelled (${groups.stop.length} distinct) ===`,
+);
+print(groups.stop);
 
-console.log(`\n=== ignored (${ignored.length} distinct) ===`);
-for (const [meta, message] of ignored.sort(byCount)) {
-	console.log(
-		`  ${String(meta.occurrences).padStart(4)}× ${message.slice(0, 150).replace(/\n/g, " ")}`,
-	);
-}
+console.log(
+	`\n=== report — counted, retry left alone (${groups.report.length} distinct) ===`,
+);
+print(groups.report);
+
+console.log(`\n=== ignored (${groups.ignore.length} distinct) ===`);
+print(groups.ignore);
 
 // A cheap smell test: a counted error that mentions money or a status code pi
 // already owns is probably a misclassification, not a transport failure.
 const SMELL =
 	/\b(?:quota|credits?|billing|subscribe|balance|allowance|plan|402|429)\b/i;
-const smelly = counted.filter(([, m]) => SMELL.test(m));
+const smelly = [...groups.stop, ...groups.report].filter(([, m]) => SMELL.test(m));
 if (smelly.length > 0) {
 	console.log(`\n=== check these by hand (${smelly.length}) ===`);
 	for (const [, message] of smelly) {

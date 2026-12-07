@@ -30,7 +30,7 @@ This extension does both, and nothing else.
 
 While things work: nothing.
 
-When the last two transport failures share a signature, remaining retries are cancelled and you get:
+When the last two `stop`-class failures share a signature, remaining retries are cancelled and you get:
 
 ```
 [retry-sentinel] Stopped after 2 same-cause timeouts. Remaining retries cancelled.
@@ -46,6 +46,14 @@ RPC/structured-chat hosts (Orca chat, ACP) it is written into the session as a v
 message, so it stays in the transcript and survives in the jsonl.
 
 If the failures do not match, pi keeps its normal retry. If you pressed Escape, or the run recovered — silence.
+
+There is a third outcome. A mid-stream cut — the reply started and then stopped — is counted and shown, but the retry is **not** cancelled: a fresh connection may land somewhere healthy. The report says so explicitly:
+
+```
+Not cancelled: a mid-stream failure can survive a fresh connection, so pi's retry was left to finish.
+```
+
+The full decision table, one verdict per pattern in pi's own retry classifier, is [docs/CLASSIFICATION.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/CLASSIFICATION.md).
 
 ## How it decides
 
@@ -99,6 +107,9 @@ export PI_RETRY_SENTINEL_NO_STOP=1
 
 # turn the extension off
 export PI_RETRY_SENTINEL_OFF=1
+
+# collect errors whose verdict has no real sample behind it (local file only)
+export PI_RETRY_SENTINEL_LOG=1
 ```
 
 | Variable | Default | Meaning |
@@ -106,6 +117,9 @@ export PI_RETRY_SENTINEL_OFF=1
 | `PI_RETRY_SENTINEL_MIN_FAILURES` | `2` | Same-signature failures before it stops. Minimum 2. |
 | `PI_RETRY_SENTINEL_NO_STOP` | unset | `1` = keep pi's retries, only print the report. |
 | `PI_RETRY_SENTINEL_OFF` | unset | `1` = extension off. |
+| `PI_RETRY_SENTINEL_LOG` | unset | `1` = append errors with an unverified verdict to `retry-sentinel-observations.jsonl` under the pi agent dir. Nothing is sent anywhere. |
+
+Of the 79 patterns in [docs/CLASSIFICATION.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/CLASSIFICATION.md), 69 have no real error string on this machine. Their verdict rests on the wording alone. `PI_RETRY_SENTINEL_LOG=1` writes those cases locally so the guesses can be replaced with evidence. Use `PI_RETRY_SENTINEL_LOG_PATH` to put the file elsewhere.
 
 ### Slash command
 

@@ -6,7 +6,32 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Changed
+
+- **The classifier now has three verdicts, backed by one list.** `docs/CLASSIFICATION.md` gives one verdict for each of the 79 patterns in pi's retry classifier, using one criterion: would waiting make the *identical* retry more likely to succeed? `stop` cancels the remaining retries; `report` counts and shows the repetition but leaves the retry alone; `ignore` does nothing, because pi's own backoff is the right tool.
+- The runtime regex and the documented verdicts are now derived from one file, `extensions/classification.ts`. Previously they were two lists that had to be kept in sync by hand — the shape of the bug this project exists to prevent.
+- Patterns are checked in mechanism-first order. A DNS failure wrapped in `502:` is read as DNS, not as a busy gateway. A bare status code is now the last pattern checked.
+
+### Fixed
+
+- Four patterns were being cancelled that should only have been reported: `socket hang up`, `socket connection was closed`, `EAI_AGAIN`, `fetch failed`. A fresh connection may survive all four. They are now counted and shown, never cancelled.
+- Three deterministic patterns that pi does not carry were being missed: `no route to host`, `host unreachable`, `no such host`. They are now in the list as `stop`.
+
 ### Added
+
+- `npm run classification -- --check` reads the pattern list from the installed `@earendil-works/pi-ai` and fails when pi adds, removes or rewords a pattern without a verdict. CI runs it. On its first run it caught three new patterns in pi-ai 1.8.0 (`^throttling error:`, `upstream.?sse.?stream.?failed`, `provider stopped with: malformed_response`).
+- `npm run provenance` now reports the three verdicts separately instead of collapsing them into a boolean. A boolean cannot express "counted but not cancelled".
+- `AGENTS.md` rule 5: when writing something that classifies, find the upstream implementation first and diff against it, then record the diff where a machine can re-check it.
+
+### Verified
+
+- 57 tests pass; typecheck passes; provenance passes; CI green against pi-ai 1.8.0.
+- End-to-end: a hung upstream still drops from 4 attempts to 2 (`stop`); a mid-stream cut keeps all 4 attempts and prints `Not cancelled: a mid-stream failure can survive a fresh connection` (`report`).
+- All 45 distinct real `errorMessage` strings in the session files classify into 8 `stop`, 0 `report`, 37 `ignored` — no new false positives against the production corpus.
+
+## [0.1.2] - 2026-12-07
 
 - [docs/CLASSIFICATION.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/CLASSIFICATION.md): one verdict for each of the 76 patterns in pi's own retry classifier, with the criterion behind it, a reason, and a basis (`evidence` / `semantics` / `none`). 10 rows cite a real `errorMessage`; 61 rest on the wording; 5 are marked as having no basis at all.
 - `npm run classification -- --check` reads the pattern list from the installed `@earendil-works/pi-ai` and fails when pi adds, removes or rewords a pattern without a verdict. CI runs it.
@@ -60,7 +85,8 @@ The first draft of this release shipped a test suite whose CHANGELOG entry claim
 
 Those change the cost and safety story and are not in this release.
 
-[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/liyihang866/pi-retry-sentinel/releases/tag/v0.1.0

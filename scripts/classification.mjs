@@ -22,37 +22,20 @@ import { driftViolations } from "./pi-drift.mjs";
 
 const check = process.argv.includes("--check");
 
-/** Best available literal for a pattern, for measuring what the code does today. */
-function literal(pattern) {
-	return pattern
-		.replace(/\(\?<![^)]*\)/g, "")
-		.replace(/\(\?![^)]*\)/g, "")
-		.replace(/\(\?:/g, "(")
-		.replace(/\\S\+/g, "host")
-		.replace(/\\s\+/g, " ")
-		.replace(/\.\?/g, "")
-		.replace(/\.\*/g, "")
-		.replace(/\\\./g, ".")
-		.replace(/\./g, "")
-		.replace(/[()?|]/g, " ")
-		.replace(/\\/g, "")
-		.replace(/\s+/g, " ")
-		.trim();
-}
+/**
+ * The document describes what the shipped code does for each pattern. Ask the
+ * code itself — `classify` — but with a *real* error string, never with the
+ * regex source: `connection.?refused` as a literal string does not contain
+ * `connection refused`, so testing the source produces fake gaps.
+ *
+ * When no real string exists for a pattern, report "unobserved" instead of
+ * guessing. A fabricated sample in a drift report is the exact mistake this
+ * project already documented in docs/EVIDENCE.md.
+ */
+const { classify } = await import("../extensions/retry-sentinel.ts");
 
-const { isTransportFailure } = await import(
-	"../extensions/retry-sentinel.ts"
-);
-
-function currentBehaviour(row) {
-	const sample = row.evidence ?? literal(row.pattern);
-	if (!sample) return "?";
-	return isTransportFailure(sample) ? "counts" : "ignores";
-}
-
-/** What the shipped code would do, mapped onto the document's verdicts. */
 function currentVerdict(row) {
-	return currentBehaviour(row) === "counts" ? "stop" : "ignore";
+	return row.evidence ? classify(row.evidence).verdict : "unobserved";
 }
 
 const { violations, live, version } = driftViolations();
@@ -85,7 +68,8 @@ const stopRows = RETRYABLE.filter((r) => r.verdict === "stop");
 const reportRows = RETRYABLE.filter((r) => r.verdict === "report");
 const ignoreRetryable = RETRYABLE.filter((r) => r.verdict === "ignore");
 
-const gaps = all.filter((r) => currentVerdict(r) !== r.verdict);
+const gaps = all.filter((r) => currentVerdict(r) !== "unobserved" && currentVerdict(r) !== r.verdict);
+const unobserved = all.filter((r) => currentVerdict(r) === "unobserved");
 
 // ── document ──────────────────────────────────────────────────────────────
 const lines = [];
@@ -154,6 +138,7 @@ p(`| Basis \`evidence\` | ${byBasis("evidence")} |`);
 p(`| Basis \`semantics\` | ${byBasis("semantics")} |`);
 p(`| Basis \`none\` | ${byBasis("none")} |`);
 p(`| Where the shipped code disagrees with this table | ${gaps.length} |`);
+p(`| Patterns with no real sample to check | ${unobserved.length} |`);
 p();
 
 function table(rows) {
@@ -161,7 +146,7 @@ function table(rows) {
 	p("|---|---|---|---|---|---|");
 	rows.forEach((r, i) => {
 		const cur = currentVerdict(r);
-		const mark = cur === r.verdict ? "" : " **≠**";
+		const mark = cur === "unobserved" ? " ?" : cur === r.verdict ? "" : " **≠**";
 		p(
 			`| ${i + 1} | \`${r.pattern.replace(/\|/g, "\\|")}\` | \`${r.verdict}\` | ${r.basis} | ${r.reason.replace(/\|/g, "\\|")} | \`${cur}\`${mark} |`,
 		);
@@ -217,6 +202,20 @@ p(
 p("counting a quota error as a transport failure.");
 p();
 table(NON_RETRYABLE);
+
+p("## What has not been observed");
+p();
+p(
+	`${unobserved.length} of the ${all.length} patterns have no real error string in any`,
+);
+p(
+	"session file on this machine. Their verdict rests on the wording, and the",
+);
+p(
+	"document says `?` in the Code-today column rather than pretending to have",
+);
+p("checked them. This is the gap that `PI_RETRY_SENTINEL_LOG=1` exists to close.");
+p();
 
 if (gaps.length > 0) {
 	p("## Where the code disagrees with this document");

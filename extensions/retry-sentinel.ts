@@ -3,10 +3,14 @@
  *
  * Watches consecutive transport failures in a pi session.
  *
- * When the last N failures share one signature, it cancels the remaining
- * retries — sending the same payload into the same wall again will not
- * produce a different result — and, when the run ends, prints a short
- * attempt history instead of one line of "Request timed out".
+ * What counts as a transport failure, and whether the retry is cancelled or
+ * only reported, is decided in `./classification.ts` — one list, shared with
+ * the documentation and with `npm run provenance`. Nothing here re-decides it.
+ *
+ * When the last N failures share one signature, a "stop" pattern cancels the
+ * remaining retries; a "report" pattern is counted and shown but never
+ * cancelled. When the run ends, either way, a short attempt history is printed
+ * instead of one line of "Request timed out".
  *
  * This extension never sends an extra request and never rewrites a payload.
  *
@@ -21,11 +25,20 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 
+import {
+	type Verdict,
+	NOT_A_WALL,
+	PATTERNS,
+} from "./classification.ts";
+import { observe } from "./observe.ts";
+
 interface FailureRecord {
 	/** Error text with durations blanked, so "aborted (20)" equals "aborted (35)". */
 	signature: string;
 	errorMessage: string;
 	durationMs: number;
+	/** How the classifier read this failure. */
+	verdict: Verdict;
 }
 
 function envCount(name: string, fallback: number, min: number): number {
@@ -47,72 +60,47 @@ export function signatureOf(errorMessage: string): string {
 }
 
 /**
- * Only transport failures join the count.
- *
- * Rate limits, quota and context overflow already have a path in pi
- * (native retry and compaction). Counting them here would turn a normal
- * 429 backoff into a fake "same-cause hang".
+ * The classifier is derived from the pattern list, never maintained beside it.
+ * `classify` returns the first matching verdict, so the list's order matters:
+ * specific wording before generic wording.
  */
-const EXCLUDED =
-	/\b(?:429|too many requests|rate.?limit|insufficient_quota|quota exceeded|insufficient points|insufficient credits|out of budget|billing|GoUsageLimitError|FreeUsageLimitError)\b/i;
-const OVERFLOW =
-	/prompt (?:is )?too long|context window exceeded|exceeds the context window|request_too_large|maximum context length|too many tokens|token limit exceeded/i;
+const COMPILED = PATTERNS.map((p) => ({
+	re: new RegExp(p.pattern, "i"),
+	verdict: p.verdict,
+	reason: p.reason,
+	basis: p.basis,
+}));
 
-/**
- * Credentials will not fix themselves in five minutes, but they are also not
- * a transport wall — the request never left. Kept out of the count so a
- * signed-out provider reports as what it is.
- */
-const AUTH =
-	/sign-in expired|sign in again|authentication_error|unauthorized|invalid api key|invalid_api_key|permission denied|not signed in|no auth method/i;
+export type Classification = {
+	verdict: Verdict;
+	reason: string;
+	basis: "evidence" | "semantics" | "none";
+};
 
-/**
- * A transport failure is deterministic: same endpoint, same route, same wall.
- * Retrying it costs a full timeout and teaches nothing.
- *
- * One list, because providers do not agree on spelling. Node says
- * `connect ECONNREFUSED 127.0.0.1:3425`; a Go gateway re-wrapping the same
- * failure says `dial tcp 10.37.241.159:443: connect: connection refused`;
- * a DNS failure arrives as `getaddrinfo ENOTFOUND host`. All three are the
- * same wall, and all three are here.
- */
-const TRANSPORT: RegExp[] = [
-	// timeouts and aborts
-	/timed?\s*out/i,
-	/operation was aborted/i,
-	/i\/o timeout/i,
-	/tls handshake timeout/i,
-	// Node socket errors
-	/\bECONN[A-Z]*\b/i,
-	/\bEPIPE\b/i,
-	/\bETIMEDOUT\b/i,
-	/\bEHOSTUNREACH\b/i,
-	/\bENETUNREACH\b/i,
-	// name resolution
-	/\bENOTFOUND\b/i,
-	/\bEAI_AGAIN\b/i,
-	/getaddrinfo/i,
-	/no such host/i,
-	// Go-style gateway errors
-	/dial tcp/i,
-	/connection refused/i,
-	/connection reset/i,
-	/connection closed/i,
-	/broken pipe/i,
-	/unexpected EOF/i,
-	/no route to host/i,
-	/host unreachable/i,
-	// prose
-	/fetch failed/i,
-	/\bsocket\b/i,
-	/\bnetwork\b/i,
-];
+/** What an error that is not a wall looks like. */
+const IGNORED: Classification = {
+	verdict: "ignore",
+	reason: "Not a transport failure.",
+	basis: "none",
+};
 
+/** Which verdict this error earns, or null when it is not a wall at all. */
+export function classify(errorMessage: string): Classification {
+	if (NOT_A_WALL.some((re) => re.test(errorMessage))) return IGNORED;
+	for (const { re, verdict, reason, basis } of COMPILED) {
+		if (re.test(errorMessage)) return { verdict, reason, basis };
+	}
+	return IGNORED;
+}
+
+/** True when the failure joins the same-cause count (stop or report). */
 export function isTransportFailure(errorMessage: string): boolean {
-	if (EXCLUDED.test(errorMessage)) return false;
-	if (OVERFLOW.test(errorMessage)) return false;
-	if (AUTH.test(errorMessage)) return false;
-	return TRANSPORT.some((pattern) => pattern.test(errorMessage));
+	return classify(errorMessage) !== null;
+}
+
+/** True when the failure should cancel what is left of pi's retry budget. */
+export function shouldCancel(errorMessage: string): boolean {
+	return classify(errorMessage)?.verdict === "stop";
 }
 
 function isSameCause(failures: FailureRecord[], n: number): boolean {
@@ -234,14 +222,26 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 			return;
 		}
 		const errorMessage = message.errorMessage;
-		if (!errorMessage || !isTransportFailure(errorMessage)) return;
+		const verdict = errorMessage ? classify(errorMessage) : null;
+		if (!errorMessage || !verdict) return;
+
+		// Collect the rows this project guessed at: a verdict with no real
+		// sample behind it. Local file only, off unless explicitly enabled.
+		if (verdict.basis === "none") {
+			observe(errorMessage, verdict.verdict, verdict.basis, message.durationMs);
+		}
 
 		failures.push({
 			signature: signatureOf(errorMessage),
 			errorMessage,
 			durationMs: message.durationMs ?? 0,
+			verdict: verdict.verdict,
 		});
 
+		// Only a "stop" verdict cancels. A "report" verdict is a mid-stream
+		// failure that a fresh connection may survive; showing it is useful,
+		// forbidding pi's retry is not.
+		if (verdict.verdict !== "stop") return;
 		if (noStop || stoppedByUs) return;
 		if (!isSameCause(failures, minFailures)) return;
 
@@ -288,9 +288,15 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 				`Stopped early: ${failures.length} failures share one signature. Remaining retries were cancelled.`,
 			);
 		} else if (isSameCause(failures, minFailures)) {
+			const reported = failures.some((f) => f.verdict === "report");
 			lines.push(
 				`Same cause: the last ${minFailures} failures share one signature. This is not jitter — look at the gateway or the request payload.`,
 			);
+			if (reported) {
+				lines.push(
+					"Not cancelled: a mid-stream failure can survive a fresh connection, so pi's retry was left to finish.",
+				);
+			}
 		} else {
 			lines.push(
 				"Mixed causes: the failures do not share one signature. Read the per-attempt lines above.",

@@ -172,6 +172,21 @@ export const CASES: Case[] = [
 		note: "Found by this very suite on its first run: the classifier was missing it.",
 	},
 
+	{
+		name: "mid-stream: cut short after the reply had begun",
+		message: "Claude Code's stream from Anthropic was cut short after the reply had begun",
+		counts: true,
+		provenance: "SYNTHETIC",
+		note: "pi retries it (a fresh connection may work). Count and report, never cancel.",
+	},
+	{
+		name: "mid-stream: stream ended without finish_reason",
+		message: "Stream ended without finish_reason",
+		counts: true,
+		provenance: "SEEN",
+		source: "22:09 pi testbed, real pi process",
+		note: "Produced by a fake upstream in this workspace; confirms report never aborts.",
+	},
 	// ── not counted: pi owns these ─────────────────────────────────────────
 	{
 		name: "429 free tier",
