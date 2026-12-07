@@ -100,6 +100,8 @@ const TRANSPORT: RegExp[] = [
 	/connection closed/i,
 	/broken pipe/i,
 	/unexpected EOF/i,
+	/no route to host/i,
+	/host unreachable/i,
 	// prose
 	/fetch failed/i,
 	/\bsocket\b/i,

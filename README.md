@@ -57,7 +57,8 @@ If the failures do not match, pi keeps its normal retry. If you pressed Escape, 
 | Node socket errors | `ECONNREFUSED`, `ECONNRESET`, `EPIPE`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH` |
 | Name resolution | `getaddrinfo`, `ENOTFOUND`, `EAI_AGAIN`, `no such host` |
 | Go-style gateway errors | `dial tcp`, `connection refused`, `connection reset`, `connection closed`, `broken pipe`, `unexpected EOF` |
-| Prose | `fetch failed`, `socket`, `network` |
+| Unreachable route | `no route to host`, `host unreachable`, `network` |
+| Prose | `fetch failed`, `socket` |
 
 The Go and DNS rows are not decoration. A gateway that re-wraps an upstream failure writes `dial tcp 10.37.241.159:443: connect: connection refused`, which never contains `ECONN`; a dead resolver writes `getaddrinfo ENOTFOUND host`. Both are exactly as final as a refused socket, and both used to slip past this count.
 

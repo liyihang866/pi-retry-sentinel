@@ -17,7 +17,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `npm test`: 25 cases over the classifier and the signature, each string lifted from a real pi session file. CI runs `check` and `test`.
+- `npm test`: 34 cases over the classifier and the signature. Each case is labelled by provenance — `REAL` (copied from an `errorMessage` in a real session file on this machine), `SEEN` (a real string that has not yet arrived as a model error), or `SYNTHETIC` (not observed; a plausible spelling kept so it cannot regress silently). CI runs `check` and `test`.
 
 ## [0.1.1] - 2026-11-30
 
