@@ -72,7 +72,7 @@ The Go and DNS rows are not decoration. A gateway that re-wraps an upstream fail
 
 **What does not.** Rate limits, quota, billing, expired credentials, context overflow. pi already has a retry path and a compaction path for those. Mixing a normal 429 backoff into this count would invent a hang that is not there; counting a signed-out provider would report a transport wall that was never reached.
 
-**Same cause.** Durations are blanked into a signature, so `aborted (20)` and `aborted (35)` group together. `ECONNRESET` and `timeout` do not.
+**Same cause.** Per-attempt noise is blanked into a signature: durations, request ids, UUIDs, timestamps and random hex. So `aborted (20)` and `aborted (35)` group together, and two failures that differ only by `request id …` are still one cause. Hosts, error classes and request body sizes are **not** blanked — those are real differences.
 
 **Then it stops.** Confirmed same-cause → the run is aborted. The point is to not pay for attempts four, five, and six of a request that already died the same way twice.
 

@@ -6,6 +6,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Fixed
+
+- Signatures no longer split one cause into several because of per-attempt identifiers. `request id …`, UUIDs, ISO timestamps and long random hex are now reduced to placeholders. Two real errors in `01a217d5` — `ZCode: Insufficient Start Plan balance …` with different request ids — were treated as different causes; they now group.
+
+### Kept
+
+- Request body sizes are **not** normalised. Three real `413` errors differed in byte count (161124 / 372052 / 758077), which is a meaningful difference: a smaller request may fit where a larger one did not. The new test suite asserts this so a future "normalise all numbers" change cannot silently merge them.
+- Hosts and error classes remain distinct causes.
+
+### Verified
+
+Against all 48 distinct real `errorMessage` strings: 4 identifier-only pairs now group (the intended fix), 0 of the 11 counted errors are merged with a different cause. 68 tests pass.
+
 ## [0.2.0] - 2026-12-08
 
 ### Changed
@@ -85,7 +100,8 @@ The first draft of this release shipped a test suite whose CHANGELOG entry claim
 
 Those change the cost and safety story and are not in this release.
 
-[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.0...v0.1.1

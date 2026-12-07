@@ -51,10 +51,32 @@ const DEFAULT_MIN_FAILURES = envCount("PI_RETRY_SENTINEL_MIN_FAILURES", 2, 2);
 const DEFAULT_NO_STOP = process.env.PI_RETRY_SENTINEL_NO_STOP === "1";
 const DISABLED = process.env.PI_RETRY_SENTINEL_OFF === "1";
 
+/**
+ * Reduce an error to its cause, not its incident number.
+ *
+ * Two attempts at the same dead request differ in their request id, their
+ * timestamp and the random hex a gateway sprinkles into the body. None of
+ * those is a cause. A host, a status, an error class or a request *size* is:
+ * a 758077-byte request that failed may succeed at 161124 bytes, so the byte
+ * count is deliberately preserved.
+ *
+ * Order matters: the long, distinctive forms go first, before the bare-hex
+ * rule can eat part of them.
+ */
 export function signatureOf(errorMessage: string): string {
 	return errorMessage
+		// An id assigned by the gateway to this attempt, e.g.
+		// "request id 2026120707062751943d4ee6226b2be5d4"
+		.replace(/\brequest[-_ ]?id\s*[:=]?\s*[0-9a-f]{8,}\b/gi, "request id <id>")
+		.replace(/\b(?:request|trace|correlation)[-_ ]?id\s*[:=]?\s*[\w-]{8,}/gi, "<id>")
+		// UUIDs and ISO timestamps, wherever they appear.
+		.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<uuid>")
+		.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\b/gi, "<time>")
+		// Durations and the parenthesised abort code.
 		.replace(/\d+(\.\d+)?\s*(ms|s|sec|seconds|min)\b/gi, "<duration>")
 		.replace(/\(\d+\)/g, "")
+		// Long random hex, after the named forms above have been handled.
+		.replace(/\b[0-9a-f]{16,}\b/gi, "<hex>")
 		.replace(/\s+/g, " ")
 		.trim();
 }
