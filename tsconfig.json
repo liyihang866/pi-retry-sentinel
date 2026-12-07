@@ -6,10 +6,17 @@
 		"strict": true,
 		"noEmit": true,
 		"skipLibCheck": true,
-		"types": ["node"],
+		"types": [
+			"node"
+		],
 		"isolatedModules": true,
 		"allowImportingTsExtensions": true,
-		"erasableSyntaxOnly": true
+		"erasableSyntaxOnly": true,
+		"allowJs": true
 	},
-	"include": ["extensions/**/*.ts", "test/**/*.ts", "scripts/**/*.mjs"]
+	"include": [
+		"extensions/**/*.ts",
+		"test/**/*.ts",
+		"scripts/**/*.mjs"
+	]
 }

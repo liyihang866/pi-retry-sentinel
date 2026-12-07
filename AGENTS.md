@@ -38,11 +38,20 @@ That script is now `npm run provenance`. If you write a similar one-off audit, m
 
 Run `npm run provenance` and read the `counted` list. A wrong verdict is visible there and nowhere else.
 
-## 5. Check the exit code, not the last line
+## 5. Diff against pi before writing a classifier
 
-`npm run provenance | tail -3` shows success text and hides the exit code. Pipe through `tail` and you lose the failure. Run it bare, or check `$?`.
+pi already has one: `RETRYABLE_PROVIDER_ERROR_PATTERN` in `@earendil-works/pi-ai`. Every pattern in it has a verdict in `test/pi-classification.ts`, and `npm run classification -- --check` fails when pi's list changes without one.
+
+This rule exists because it was broken. The 0.1.0 classifier was written from memory after the same file — `packages/ai/src/utils/retry.ts` — had been read on screen 138 lines earlier. The list in front of us contained `connection.?refused`, `getaddrinfo`, `ENOTFOUND` and `EAI_AGAIN`. The regex written afterwards contained none of them. Reading for the question you have is not the same as reading what is there.
+
+So: when writing something that classifies, filters, or parses, find the upstream implementation first and diff against it. Then record the diff somewhere a machine can re-check.
+
+## 6. Check the exit code, not the last line
+
+`npm run provenance | tail -3` shows success text and hides the exit code. Pipe through `tail` and you lose the failure. Run it bare, or check `$?`. This has happened twice in this repository's short history.
 
 ## Where the details are
 
 - [docs/EVIDENCE.md](docs/EVIDENCE.md) — both failures in full, and the shared root cause
+- [docs/CLASSIFICATION.md](docs/CLASSIFICATION.md) — one verdict per pi pattern, with reason and basis
 - [CONTRIBUTING.md](CONTRIBUTING.md) — the same rules for human contributors

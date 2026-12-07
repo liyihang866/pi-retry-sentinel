@@ -138,14 +138,19 @@ Does not touch provider selection, tools, skills, or session format.
 npm install
 npm run check
 npm test
-npm run provenance   # optional; needs ~/.pi/agent/sessions
+npm run classification -- --check   # verdicts vs the installed pi-ai
+npm run provenance                  # optional; needs ~/.pi/agent/sessions
 ```
 
 `check` type-checks against the published pi 1.6 declaration files. There is no build; pi loads the TypeScript source.
 
-`npm test` runs 41 cases over the classifier and the signature. Every case is tagged by where it came from — `REAL`, `SEEN` or `SYNTHETIC` — and `npm run provenance` checks the tag against real session files, so a fabricated `REAL` case fails. It also prints every distinct real error with its verdict.
+`npm test` runs 49 cases: the classifier, the signature, and the metadata rules below.
 
-The reason for that ceremony is worth reading before you send a patch: [docs/EVIDENCE.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/EVIDENCE.md). The short version: this project shipped a suite that claimed every string came from a real session when eight of twenty-one were invented, and the invention hid a real hole in the classifier. A test whose input came from the same head as the code cannot fail for the reason that matters.
+**Inputs are tagged.** Every case says where it came from — `REAL`, `SEEN` or `SYNTHETIC` — and `npm run provenance` checks the tag against real session files, so a fabricated `REAL` case fails the build. It also prints every distinct real error with its verdict.
+
+**Verdicts are diffed against pi.** [docs/CLASSIFICATION.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/CLASSIFICATION.md) holds one verdict for each of the 76 patterns in pi's own retry classifier, with a reason and a basis. `npm run classification -- --check` reads the pattern list from the *installed* `@earendil-works/pi-ai` and fails when pi adds, removes or rewords one. The list is a spelling list; the document records the criterion behind it.
+
+Both rules exist because both were broken here. [docs/EVIDENCE.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/EVIDENCE.md) has the account: a test suite that claimed every string came from a real session when eight of twenty-one were invented, and a classifier that ignored `dial tcp … connection refused` and `getaddrinfo ENOTFOUND …` for two releases because nobody diffed it against pi's own list — a list that had been on screen.
 
 ## Origin
 

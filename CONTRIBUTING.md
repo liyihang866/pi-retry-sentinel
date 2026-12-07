@@ -36,6 +36,17 @@ The reason is in [docs/EVIDENCE.md](docs/EVIDENCE.md): this project once shipped
 
 If you find a misclassification, the useful artifact is not the patch. It is the `errorMessage` string, verbatim, from the session file where it happened.
 
+## Classification
+
+[docs/CLASSIFICATION.md](docs/CLASSIFICATION.md) holds one verdict for each pattern in pi's retry classifier, with the criterion behind it, the reason, and how confident that reason is (`evidence` / `semantics` / `none`).
+
+```bash
+npm run classification -- --check   # fails when pi's list changed
+npm run classification              # regenerate the document
+```
+
+The check reads the list from the installed `@earendil-works/pi-ai`. When pi adds a pattern, CI fails until someone writes a verdict — which is the drift that cost two releases.
+
 ## Reporting a bug
 
 Open an issue with:

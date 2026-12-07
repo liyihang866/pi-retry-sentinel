@@ -15,6 +15,11 @@ jobs:
       - run: npm install --no-package-lock
       - run: npm run check
       - run: npm test
+      # Fails when the installed pi-ai adds, removes or rewords a pattern in its
+      # retry classifier and this project has no verdict for it. Deliberately
+      # coupled to the installed peer dependency: that is the drift this project
+      # failed to notice for two releases.
+      - run: npm run classification -- --check
       # npm run provenance needs ~/.pi/agent/sessions and cannot run here.
       # It exits 2 with an explanation rather than passing silently; see
       # docs/EVIDENCE.md.

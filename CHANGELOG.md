@@ -6,6 +6,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- [docs/CLASSIFICATION.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/CLASSIFICATION.md): one verdict for each of the 76 patterns in pi's own retry classifier, with the criterion behind it, a reason, and a basis (`evidence` / `semantics` / `none`). 10 rows cite a real `errorMessage`; 61 rest on the wording; 5 are marked as having no basis at all.
+- `npm run classification -- --check` reads the pattern list from the installed `@earendil-works/pi-ai` and fails when pi adds, removes or rewords a pattern without a verdict. CI runs it.
+
+### Why
+
+The 0.1.0 classifier was written from memory after `packages/ai/src/utils/retry.ts` had been read on screen 138 lines earlier. That file contained `connection.?refused`, `getaddrinfo`, `ENOTFOUND` and `EAI_AGAIN`. The regex written afterwards contained none of them, and nothing compared the two for two releases.
+
+The document records 35 places where the shipped code still disagrees with its own verdicts — almost all of them the new `report` verdict (count the repetition, never cancel the retry), which is not implemented yet. They are listed rather than quietly resolved, because a table that agrees with the code by editing the table is the same mistake in a new costume.
+
 ## [0.1.2] - 2026-12-07
 
 ### Fixed
