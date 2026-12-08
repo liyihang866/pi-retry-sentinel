@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The cancel notice now carries its reason. When retry-sentinel cancelled the remaining retries, pi's own UI showed only "Retry cancelled" — the error strings arrived seconds later at `agent_settled`, and in between the user was looking at a cancellation with no cause. The notify at the moment of cancelling now includes the per-attempt errors inline. The settle-time summary no longer repeats what was already shown; it is still recorded to the session.
+
 ### Added
 
 - CI enforces the contribution standard, not just the code. A `branch-name` job rejects PR branches that do not match `<type>/<kebab-case>`. commitlint (conventional commits; the body line limit is lifted to 200 because dependabot's own commit bodies carry long URLs that cannot be edited) runs on every PR. Per-layer coverage floors in `scripts/coverage-floor.mjs` replace a single aggregate number that lied in both directions — `classification.ts` is held to 95%, the extension body to 30% because its wiring is driven by the e2e run rather than unit tests.
