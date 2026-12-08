@@ -1,0 +1,31 @@
+name: greetings
+
+# First-time contributors get pointed at the rules that matter here:
+# provenance-tagged test inputs and the PR workflow.
+on: [pull_request_target, issues]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/first-interaction@v1
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          pr-message: |
+            Thanks for the first PR here. Two rules matter in this repo:
+
+            1. Branches are `<type>/<kebab-case>`; commits follow
+               conventional commits (`fix:`, `feat:`, …). CI checks both.
+            2. Test inputs carry a provenance tag (`REAL` / `SEEN` /
+               `SYNTHETIC`) — never invent a case and call it real. See
+               [docs/EVIDENCE.md](../docs/EVIDENCE.md) for why.
+
+            CONTRIBUTING.md and docs/RELEASE.md cover the rest.
+          issue-message: |
+            Thanks for the first issue here. If it is a misclassification,
+            the most useful thing you can attach is the `errorMessage`
+            string, verbatim, from the session file where it happened.
