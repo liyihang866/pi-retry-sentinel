@@ -6,6 +6,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- [docs/RELEASE.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/RELEASE.md): the release checklist. Every line of it exists because skipping it once cost something.
+- `CONTRIBUTING.md` now states the branch → PR → review workflow that `main` already enforces.
+
+### Fixed
+
+- `SECURITY.md` claimed the extension never writes files. Since 0.2.0, `PI_RETRY_SENTINEL_LOG=1` writes a local observation log — off by default, nothing uploaded. The claim is now accurate.
+- `CHANGELOG` for 0.2.0 now flags the four patterns whose behavior changed from cancel to report as breaking, filed late.
+
 ## [0.2.2] - 2026-12-08
 
 ### Fixed
@@ -28,6 +38,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 Against all 48 distinct real `errorMessage` strings: 4 identifier-only pairs now group (the intended fix), 0 of the 11 counted errors are merged with a different cause. 68 tests pass.
 
 ## [0.2.0] - 2026-12-08
+
+### ⚠ Breaking (filed late — see docs/RELEASE.md)
+
+Four patterns previously **cancelled** pi's remaining retries and now only report them: `socket hang up`, `socket connection was closed`, `EAI_AGAIN`, `fetch failed`. If your workflow depended on retry-sentinel aborting those, set `PI_RETRY_SENTINEL_MIN_FAILURES` accordingly or pin 0.1.2. The verdicts themselves are the intended change; the version number should have flagged it.
 
 ### Changed
 

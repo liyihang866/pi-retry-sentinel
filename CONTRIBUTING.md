@@ -15,12 +15,20 @@ It does not send extra requests. It does not rewrite payloads. A pull request th
 
 Please do not open issues or pull requests against [earendil-works/pi](https://github.com/earendil-works/pi) on this project's behalf. Upstream has its own contribution process.
 
+## How a change reaches main
+
+Open an issue first for anything that changes behavior. Branch from `main` (`fix/…`, `feat/…`, `docs/…`), open a pull request, and wait for `check` to pass — it runs typecheck, unit tests, the end-to-end cases against a real pi process, and the classification drift check against the installed pi-ai. One review is required; the branch cannot be force-pushed.
+
+`main` should always be in a releasable state. Releases follow [docs/RELEASE.md](docs/RELEASE.md).
+
 ## Setup
 
 ```bash
 npm install
 npm run check
 npm test
+npm run e2e                              # needs pi on PATH; skips otherwise
+npm run classification -- --check        # verdicts vs the installed pi-ai
 npm run provenance   # optional; needs ~/.pi/agent/sessions
 ```
 
