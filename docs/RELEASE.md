@@ -20,29 +20,28 @@ Every step here exists because skipping it once cost something: a version publis
 - [ ] `SECURITY.md` "What it never does" list still holds — 0.2.0 added the observation log, which writes a local file, and the list had to be corrected in the same release
 - [ ] semver: bug fix → patch, backwards-compatible feature → minor, **any behaviour change to an existing verdict → major** (0.2.0 changed four patterns from cancel to report; that should have been called out as breaking)
 
-## Tagging and the GitHub release
+## Tagging
 
 - [ ] `npm version <same-as-package.json>` or an annotated tag: `git tag -a vX.Y.Z -m "…"`
 - [ ] `git push origin main --follow-tags`
-- [ ] CI green on the tag push
-- [ ] `gh release create vX.Y.Z --notes-file …` — the release notes are a short human summary, not a paste of the diff
 
-## npm publish
+## Push the tag; CI does the rest
 
-- [ ] `npm pack --dry-run` — inspect the file list; extensions, README, LICENSE, CHANGELOG only
-- [ ] Publish from the tag, with the token from `~/.pi-npm-token` (600, never in git):
+A `v*.*.*` tag push triggers the `publish` job in `.github/workflows/check.yml`. It runs only after `check` passes on the tag, and it:
 
-```bash
-echo "//registry.npmjs.org/:_authToken=$(cat ~/.pi-npm-token)" > /tmp/npmrc-publish
-NPM_CONFIG_USERCONFIG=/tmp/npmrc-publish npm publish --access public --registry https://registry.npmjs.org
-rm /tmp/npmrc-publish
-```
+1. Verifies the tag matches `package.json` — a mismatched tag fails before publishing anything.
+2. `npm pack --dry-run` so the file list is in the log.
+3. Publishes to npm with the `NPM_TOKEN` secret (repo → Settings → Secrets → Actions; the same token as `~/.pi-npm-token`, which stays only on this machine).
+4. **Verifies the registry actually has the version** — 30 s after publish, `npm view pi-retry-sentinel version` must match the tag. A staged-but-unconfirmed publish fails here instead of being discovered five versions later.
+5. Creates the GitHub release with generated notes if one does not exist.
 
-- [ ] Accounts without 2FA put the publish into **staged review** — it will not appear on the registry until confirmed on the web. Check https://www.npmjs.com/package/pi-retry-sentinel and the account's packages page; tell whoever owns the account.
-- [ ] Verify: `npm view pi-retry-sentinel version` matches the tag. **This step is where a staged-but-unconfirmed publish gets caught.**
-- [ ] `latest` dist-tag points at the new version; old versions remain in the list, that is normal.
+The job runs in the `npm` **environment** (repo → Settings → Environments → create `npm`), so publishes can require a manual approval before the token is ever used. Create that environment and add the secret there.
+
+- [ ] `NPM_TOKEN` secret exists in the `npm` environment
+- [ ] watch the publish job; it is the last human step for the registry
 
 ## After publishing
 
 - [ ] README install command still resolves (`pi install npm:pi-retry-sentinel`)
 - [ ] Local machine installs the published version — `pi install npm:pi-retry-sentinel` — rather than a hand-copied tree, which once put helper modules flat into `~/.pi/agent/extensions/` and broke pi at startup
+- [ ] If the publish job failed at the verify step, the registry is holding a staged review: confirm it at https://www.npmjs.com/package/pi-retry-sentinel, then re-run the failed job.

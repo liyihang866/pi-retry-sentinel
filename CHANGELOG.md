@@ -8,6 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- CI now publishes on a `v*.*.*` tag push, after `check` passes: tag↔package.json verification, `npm pack --dry-run` in the log, npm publish via the `NPM_TOKEN` secret in the `npm` environment, a registry verification step that fails loudly when a staged review is pending, and the GitHub release. Publishing no longer happens on a maintainer laptop.
+- CI: `concurrency` cancels superseded runs, `permissions` is scoped to `contents: read` (write only in the publish job), node setup caches npm, the lock-free cache is keyed on `package.json`.
 - [docs/RELEASE.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/RELEASE.md): the release checklist. Every line of it exists because skipping it once cost something.
 - `CONTRIBUTING.md` now states the branch → PR → review workflow that `main` already enforces.
 
