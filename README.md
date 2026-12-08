@@ -150,11 +150,14 @@ Does not touch provider selection, tools, skills, or session format.
 
 ```bash
 npm install
-npm run check
-npm test
-npm run classification -- --check   # verdicts vs the installed pi-ai
-npm run provenance                  # optional; needs ~/.pi/agent/sessions
+npm run check                          # typecheck
+npm test                               # unit: classifier, signature, metadata
+npm run e2e                            # real pi process; needs pi on PATH (skips otherwise)
+npm run classification -- --check      # verdicts vs the installed pi-ai
+npm run provenance                     # optional; needs ~/.pi/agent/sessions
 ```
+
+Changes go through a pull request: branch, PR, `check` green, merge. `main` is protected — required status check `check`, one review, no force pushes. Tags and releases are cut from `main` only.
 
 `check` type-checks against the published pi 1.6 declaration files. There is no build; pi loads the TypeScript source.
 
