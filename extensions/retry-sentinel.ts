@@ -269,10 +269,29 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 
 		stoppedByUs = true;
 		ctx.abort();
-		report(
-			`Stopped after ${failures.length} same-cause failures. Remaining retries cancelled.`,
-		);
+
+		// The whole reason, not just the fact of the cancellation. pi's own
+		// UI shows only "Retry cancelled" here — the last error line lands
+		// several seconds later at agent_settled, and in the meantime the
+		// user is looking at a cancellation with no cause. One notify, with
+		// the errors inline.
+		report(cancelSummary());
 	});
+
+	/** What to show at the moment of cancelling, so the reason travels with it. */
+	function cancelSummary(): string {
+		const seconds = runStartAt > 0 ? (Date.now() - runStartAt) / 1000 : 0;
+		const lines = [
+			`Stopped after ${failures.length} same-cause failures — remaining retries cancelled.`,
+			`${failures.length} transport failure${failures.length === 1 ? "" : "s"} in ${seconds.toFixed(1)}s:`,
+		];
+		for (const f of failures) {
+			lines.push(
+				`${(f.durationMs / 1000).toFixed(1)}s — ${f.errorMessage.slice(0, 140)}`,
+			);
+		}
+		return lines.join("\n");
+	}
 
 	pi.on("agent_settled", (event, ctx) => {
 		currentCtx = ctx;
@@ -326,6 +345,13 @@ export default function retrySentinel(pi: ExtensionAPI): void {
 		}
 
 		const summary = lines.join("\n");
+		// When we cancelled, cancelSummary() already showed the full reason
+		// at the moment of cancellation — repeating it here would say the
+		// same thing twice. Record it (it persists), but do not notify again.
+		if (stoppedByUs) {
+			record(summary);
+			return;
+		}
 		report(summary);
 		record(summary);
 	});

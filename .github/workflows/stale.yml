@@ -1,0 +1,29 @@
+name: stale
+
+# Mark issues and PRs that have had no activity for 30 days, close them
+# after 7 more. Excludes anything labeled keep or pinned.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          days-before-stale: 30
+          days-before-close: 7
+          stale-issue-message: >
+            No activity for 30 days. Marked stale; closed in 7 unless
+            activity resumes or the `keep` label is applied.
+          stale-pr-message: >
+            No activity for 30 days. Marked stale; closed in 7 unless
+            activity resumes or the `keep` label is applied.
+          exempt-issue-labels: keep
+          exempt-pr-labels: keep
