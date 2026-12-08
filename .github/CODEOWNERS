@@ -1,0 +1,4 @@
+# Everything requires a review; the maintainer is the default owner.
+# A single owner is honest for a single-maintainer repo — the point of the
+# file is that review assignment never silently falls through.
+* @liyihang866
