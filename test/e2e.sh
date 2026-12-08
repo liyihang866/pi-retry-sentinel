@@ -1,43 +1,61 @@
 #!/bin/bash
-# 端到端断言：两类判定的行为，用真实 pi 进程跑。
+# End-to-end assertions, run against a real pi process.
 #
-#   stop    挂死上游：4 次尝试应在 2 次时被取消，且有报告
-#   ignore  429 限流：pi 原生处理，sentinel 必须零输出（0.2.2 的回归就是这个）
+#   stop    a hung upstream: pi's 4 attempts must drop to 2, with a report
+#   ignore  a 429 upstream: pi retries natively; sentinel must print nothing
 #
-# 用法: bash test/e2e.sh   （exit 0 = 全过）
+# The ignore case is the 0.2.2 regression: classify() returned an ignore
+# verdict but message_end still checked for null, so a real 429 was reported
+# as "1 transport failure". Unit tests missed it because they call classify()
+# directly and never walk the handler.
+#
+# Usage: bash test/e2e.sh   (exit 0 = all pass)
+# Needs `pi` on PATH and Node 20+ for pi's loader.
 set -u
 cd "$(dirname "$0")/.."
-ROOT=/tmp/pi-e2e
+
+if ! command -v pi >/dev/null 2>&1; then
+  echo "SKIP e2e: pi is not on PATH"
+  exit 0
+fi
+
+ROOT=/tmp/pi-sentinel-e2e
+REQDIR="$ROOT/reqs"
 FAIL=0
 PID=
 
-cleanup() { [ -n "$PID" ] && kill $PID 2>/dev/null; wait $PID 2>/dev/null; true; }
+cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; true; }
 trap cleanup EXIT
 
 make_png() { python3 - <<'PYEOF'
 import struct, zlib
-w=h=64; rows=[]
+w = h = 64
+rows = []
 for y in range(h):
-    row=b'\x00'
-    for x in range(w): row+=bytes([(x*4)%256,(y*4)%256,128])
+    row = b"\x00"
+    for x in range(w):
+        row += bytes([(x * 4) % 256, (y * 4) % 256, 128])
     rows.append(row)
-raw=b''.join(rows)
-def chunk(t,d):
-    c=struct.pack('>I',len(d))+t+d
-    return c+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
-png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
-open('/tmp/pi-e2e/test.png','wb').write(png)
+raw = b"".join(rows)
+def chunk(t, d):
+    c = struct.pack(">I", len(d)) + t + d
+    return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+       + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+open("/tmp/pi-sentinel-e2e/test.png", "wb").write(png)
 PYEOF
 }
 
-# $1 = fakeup mode；起服务，配置 agent，跑 pi，收尾
+# $1 = fakeup mode. Starts the fake upstream, configures an isolated agent,
+# runs one real pi process with the extension loaded.
 run_case() {
-  rm -rf "$ROOT" /tmp/pi-rescue/reqs
-  mkdir -p "$ROOT/agent" "$ROOT/sessions"
+  rm -rf "$ROOT"
+  mkdir -p "$ROOT/agent" "$ROOT/sessions" "$REQDIR"
   make_png
-  MODE="$1" HANG_SECONDS=8 RATE_N=4 python3 ../testbed/fakeup.py >"$ROOT/fakeserver.out" 2>&1 &
+  MODE="$1" HANG_SECONDS=8 python3 test/fakeup.py >"$ROOT/fakeserver.out" 2>&1 &
   PID=$!
   sleep 1
+
   cat > "$ROOT/agent/models.json" <<'EOF'
 {"providers":{"fake":{
   "api":"openai-completions","apiKey":"fake","baseUrl":"http://127.0.0.1:3500/v1","name":"fake",
@@ -47,36 +65,40 @@ run_case() {
 EOF
   echo '{"defaultProvider":"fake","defaultModel":"fake-text-vision","theme":"dark","httpIdleTimeoutMs":6000}' > "$ROOT/agent/settings.json"
   echo '{}' > "$ROOT/agent/auth.json"
+
   env -u PI_SESSION_ID -u PI_SESSION_FILE -u PI_PROVIDER -u PI_MODEL -u PI_REASONING_LEVEL \
     PI_CODING_AGENT_DIR="$ROOT/agent" PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 \
     PI_RETRY_SENTINEL_MIN_FAILURES=2 \
     timeout 90 pi -p -nc -ns -ne -np --no-mcp --session-dir "$ROOT/sessions" \
     --provider fake --model fake-text-vision \
     -e "$PWD/extensions/retry-sentinel.ts" \
-    @/tmp/pi-e2e/test.png "What is in this image? Answer with one word." \
+    @/tmp/pi-sentinel-e2e/test.png "What is in this image? Answer with one word." \
     > "$ROOT/pi.out" 2> "$ROOT/pi.err" || true
-  kill $PID 2>/dev/null; wait $PID 2>/dev/null; PID=
+  kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; PID=
 }
 
-# ── stop：挂死，4 次应在 2 次被取消 ─────────────────────────────────────────
+# ── stop: a hung upstream, 4 attempts must be cancelled at 2 ──────────────
 run_case hang_all
-REQS=$(ls /tmp/pi-rescue/reqs 2>/dev/null | wc -l | tr -d ' ')
+REQS=$(ls "$REQDIR" 2>/dev/null | wc -l | tr -d ' ')
 if [ "$REQS" -ne 2 ] || ! grep -q "Stopped after 2" "$ROOT/pi.err"; then
   echo "FAIL stop: attempts=$REQS (want 2), or no cancel notice"
-  cat "$ROOT/pi.err"; FAIL=1
+  cat "$ROOT/pi.err"
+  FAIL=1
 else
   echo "PASS stop: $REQS attempts, cancelled, reported"
 fi
 
-# ── ignore：429 限流，sentinel 零输出（0.2.2 回归现场）─────────────────────
+# ── ignore: 429s everywhere; sentinel must print nothing ──────────────────
 run_case rate_limit
-REQS=$(ls /tmp/pi-rescue/reqs 2>/dev/null | wc -l | tr -d ' ')
+REQS=$(ls "$REQDIR" 2>/dev/null | wc -l | tr -d ' ')
 if grep -q "retry-sentinel" "$ROOT/pi.err"; then
   echo "FAIL ignore: sentinel spoke on a 429 (the 0.2.2 regression)"
-  cat "$ROOT/pi.err"; FAIL=1
+  cat "$ROOT/pi.err"
+  FAIL=1
 elif [ "$REQS" -lt 2 ]; then
   echo "FAIL ignore: pi made only $REQS attempts"
-  cat "$ROOT/pi.err"; FAIL=1
+  cat "$ROOT/pi.err"
+  FAIL=1
 else
   echo "PASS ignore: $REQS attempts, sentinel silent"
 fi
