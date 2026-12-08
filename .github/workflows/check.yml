@@ -15,6 +15,11 @@ jobs:
       - run: npm install --no-package-lock
       - run: npm run check
       - run: npm test
+      # End-to-end against a real pi process: a hung upstream must drop 4→2
+      # (stop); a 429 must produce zero sentinel output (ignore). The second
+      # assertion is the 0.2.2 regression, which unit tests missed because
+      # they call classify() directly and never walk message_end.
+      - run: npm run e2e
       # Fails when the installed pi-ai adds, removes or rewords a pattern in its
       # retry classifier and this project has no verdict for it. Deliberately
       # coupled to the installed peer dependency: that is the drift this project
