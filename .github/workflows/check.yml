@@ -1,32 +1,121 @@
 name: check
+
 on:
   push:
     branches: [main]
+    tags: ["v*.*.*"]
   pull_request:
+
+# A newer push to the same branch/tag cancels the run already in flight.
+# Without this, a stack of quick commits runs CI for all of them and burns
+# minutes on code that is already superseded.
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+
+      # No package-lock in this repo (deliberate: extensions are loaded as
+      # TypeScript source and the lockfile adds churn), so cache by hash of
+      # package.json instead.
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-
+
       - run: npm install --no-package-lock
       - run: npm install -g @earendil-works/pi-coding-agent --no-package-lock
+
       - run: npm run check
       - run: npm test
+
       # End-to-end against a real pi process: a hung upstream must drop 4→2
       # (stop); a 429 must produce zero sentinel output (ignore). The second
       # assertion is the 0.2.2 regression, which unit tests missed because
       # they call classify() directly and never walk message_end. The fake
       # upstream is local; no request leaves the runner.
       - run: npm run e2e
+
       # Fails when the installed pi-ai adds, removes or rewords a pattern in its
       # retry classifier and this project has no verdict for it. Deliberately
       # coupled to the installed peer dependency: that is the drift this project
       # failed to notice for two releases.
       - run: npm run classification -- --check
+
       # npm run provenance needs ~/.pi/agent/sessions and cannot run here.
       # It exits 2 with an explanation rather than passing silently; see
       # docs/EVIDENCE.md.
+
+  # A tag push (vX.Y.Z) publishes to npm. Keeps "what is on the registry"
+  # and "what is in git" one step apart — the release process in
+  # docs/RELEASE.md ends here, not on a maintainer's laptop.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the GitHub release
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify tag matches package.json
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ "$PKG" != "$TAG" ]; then
+            echo "tag v$TAG does not match package.json $PKG"
+            exit 1
+          fi
+
+      - run: npm pack --dry-run
+
+      - name: Publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > "$HOME/.npmrc-publish"
+          npm publish --access public --registry https://registry.npmjs.org \
+            --userconfig "$HOME/.npmrc-publish"
+          rm -f "$HOME/.npmrc-publish"
+
+      - name: Verify the registry has it
+        run: |
+          sleep 30
+          GOT=$(npm view pi-retry-sentinel version)
+          WANT="${GITHUB_REF_NAME#v}"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "registry says $GOT, expected $WANT — staged review not confirmed?"
+            echo "check https://www.npmjs.com/package/pi-retry-sentinel"
+            exit 1
+          fi
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "release exists, skipping"
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
