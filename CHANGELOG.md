@@ -8,6 +8,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- CI enforces the contribution standard, not just the code. A `branch-name` job rejects PR branches that do not match `<type>/<kebab-case>`. commitlint (conventional commits; the body line limit is lifted to 200 because dependabot's own commit bodies carry long URLs that cannot be edited) runs on every PR. Per-layer coverage floors in `scripts/coverage-floor.mjs` replace a single aggregate number that lied in both directions — `classification.ts` is held to 95%, the extension body to 30% because its wiring is driven by the e2e run rather than unit tests.
+- CodeQL security scan on PRs and main. The classifier parses third-party error strings on user machines; the scan is on-topic, not ceremony.
+- Stale bot (30 days to stale, 7 to close, `keep` label exempts), first-interaction greetings on issues and PRs, and `CODEOWNERS` so review assignment never silently falls through.
 - CI now publishes on a `v*.*.*` tag push, after `check` passes: tag↔package.json verification, `npm pack --dry-run` in the log, npm publish via the `NPM_TOKEN` secret in the `npm` environment, a registry verification step that fails loudly when a staged review is pending, and the GitHub release. Publishing no longer happens on a maintainer laptop.
 - CI: `concurrency` cancels superseded runs, `permissions` is scoped to `contents: read` (write only in the publish job), node setup caches npm, the lock-free cache is keyed on `package.json`.
 - [docs/RELEASE.md](https://github.com/liyihang866/pi-retry-sentinel/blob/main/docs/RELEASE.md): the release checklist. Every line of it exists because skipping it once cost something.

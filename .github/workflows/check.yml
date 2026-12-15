@@ -7,8 +7,6 @@ on:
   pull_request:
 
 # A newer push to the same branch/tag cancels the run already in flight.
-# Without this, a stack of quick commits runs CI for all of them and burns
-# minutes on code that is already superseded.
 concurrency:
   group: check-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -17,15 +15,36 @@ permissions:
   contents: read
 
 jobs:
+  # Branch naming: PRs come from <type>/<kebab-case-description>. This is a
+  # convention a human can follow and a machine can check — the standard set
+  # used by the repo's own history (fix/…, feat/…, docs/…, ci/…).
+  branch-name:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce branch naming
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          PATTERN='^(fix|feat|docs|chore|refactor|test|ci|perf)/[a-z0-9]+(-[a-z0-9]+)*$'
+          if ! echo "$BRANCH" | grep -qE "$PATTERN"; then
+            echo "branch '$BRANCH' does not match $PATTERN"
+            echo "rename with: git branch -m <type>/<kebab-case-description>"
+            echo "types: fix feat docs chore refactor test ci perf"
+            exit 1
+          fi
+
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # commitlint needs the full history of the PR
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
 
       # No package-lock in this repo (deliberate: extensions are loaded as
       # TypeScript source and the lockfile adds churn), so cache by hash of
@@ -40,8 +59,53 @@ jobs:
       - run: npm install --no-package-lock
       - run: npm install -g @earendil-works/pi-coding-agent --no-package-lock
 
+      # Conventional commits. This keeps the history machine-readable, which
+      # is what any future automation (changelog generation, version bump)
+      # will need to rely on.
+      - name: commitlint
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p /tmp/cl
+          npm i --prefix /tmp/cl @commitlint/cli@19 @commitlint/config-conventional@19 \
+            --no-audit --no-fund >/dev/null
+          cat > /tmp/cl/commitlint.config.mjs <<'EOF'
+          // Conventional commits. body-max-line-length is lifted to 200:
+          // dependabot's own commits carry long URLs in the body and cannot
+          // be edited.
+          export default {
+            extends: ["@commitlint/config-conventional"],
+            rules: { "body-max-line-length": [2, "always", 200] },
+          };
+          EOF
+          /tmp/cl/node_modules/.bin/commitlint \
+            --config /tmp/cl/commitlint.config.mjs \
+            --from "${{ github.event.pull_request.base.sha }}" --to HEAD --verbose || {
+            echo "::error::commits in this PR must follow conventional commits"
+            echo "  fix: feat: docs: build: chore: refactor: test: ci: perf:"
+            echo "  scope optional:  fix(classifier): ..."
+            echo "  breaking:  feat! ...  or a 'BREAKING CHANGE:' footer"
+            exit 1
+          }
+
       - run: npm run check
       - run: npm test
+
+      # Coverage is a gate, not a dashboard. 0.2.2 shipped a bug that unit
+      # tests never saw because the message_end path was untested — line
+      # coverage is the cheap signal for "a branch nobody walks".
+      #
+      # Floors are per-layer, because a single aggregate number lies in both
+      # directions here: classification.ts is pure and fully unit-tested
+      # (100%); the extension body is wired up by pi and driven by the e2e
+      # run, so unit coverage is structurally partial. A blanket 80% would
+      # either fail forever or, worse, be lowered until it passed.
+      - name: Coverage floor
+        run: |
+          node --test --experimental-test-coverage \
+            --test-reporter=lcov --test-reporter-destination=coverage.lcov \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            "test/*.test.ts" 2>&1 | tail -20
+          node ./scripts/coverage-floor.mjs
 
       # End-to-end against a real pi process: a hung upstream must drop 4→2
       # (stop); a 429 must produce zero sentinel output (ignore). The second
@@ -59,6 +123,21 @@ jobs:
       # npm run provenance needs ~/.pi/agent/sessions and cannot run here.
       # It exits 2 with an explanation rather than passing silently; see
       # docs/EVIDENCE.md.
+
+  # Security scan. The classifier parses error strings produced by third
+  # parties — CodeQL's regex and injection checks are on-topic, not ceremony.
+  codeql:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3
 
   # A tag push (vX.Y.Z) publishes to npm. Keeps "what is on the registry"
   # and "what is in git" one step apart — the release process in
