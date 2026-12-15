@@ -78,14 +78,27 @@ EOF
 }
 
 # ── stop: a hung upstream, 4 attempts must be cancelled at 2 ──────────────
+# The cancel notice must carry the reason with it — pi's own UI shows only
+# "Retry cancelled", so the error strings have to be in our notify. A bare
+# "Stopped after 2" with no error line was a real gap, reported from a live
+# session. Exactly one report: the settle-time summary must not repeat it.
 run_case hang_all
 REQS=$(ls "$REQDIR" 2>/dev/null | wc -l | tr -d ' ')
+NOTICES=$(grep -c "Stopped after" "$ROOT/pi.err" || true)
 if [ "$REQS" -ne 2 ] || ! grep -q "Stopped after 2" "$ROOT/pi.err"; then
   echo "FAIL stop: attempts=$REQS (want 2), or no cancel notice"
   cat "$ROOT/pi.err"
   FAIL=1
+elif ! grep -A 2 "Stopped after" "$ROOT/pi.err" | grep -q "timed out"; then
+  echo "FAIL stop: cancel notice carries no error strings"
+  cat "$ROOT/pi.err"
+  FAIL=1
+elif [ "$NOTICES" -ne 1 ]; then
+  echo "FAIL stop: $NOTICES cancel notices (want 1 — settle must not repeat)"
+  cat "$ROOT/pi.err"
+  FAIL=1
 else
-  echo "PASS stop: $REQS attempts, cancelled, reported"
+  echo "PASS stop: $REQS attempts, cancelled, reason inline, reported once"
 fi
 
 # ── ignore: 429s everywhere; sentinel must print nothing ──────────────────
