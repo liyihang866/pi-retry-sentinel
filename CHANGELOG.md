@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-15
+
 ### Fixed
 
 - The cancel notice now carries its reason. When retry-sentinel cancelled the remaining retries, pi's own UI showed only "Retry cancelled" — the error strings arrived seconds later at `agent_settled`, and in between the user was looking at a cancellation with no cause. The notify at the moment of cancelling now includes the per-attempt errors inline. The settle-time summary no longer repeats what was already shown; it is still recorded to the session.
@@ -15,8 +17,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - CI enforces the contribution standard, not just the code. A `branch-name` job rejects PR branches that do not match `<type>/<kebab-case>`. commitlint (conventional commits; the body line limit is lifted to 200 because dependabot's own commit bodies carry long URLs that cannot be edited) runs on every PR. Per-layer coverage floors in `scripts/coverage-floor.mjs` replace a single aggregate number that lied in both directions — `classification.ts` is held to 95%, the extension body to 30% because its wiring is driven by the e2e run rather than unit tests.
 - CodeQL security scan on PRs and main. The classifier parses third-party error strings on user machines; the scan is on-topic, not ceremony.
 - Stale bot (30 days to stale, 7 to close, `keep` label exempts), first-interaction greetings on issues and PRs, and `CODEOWNERS` so review assignment never silently falls through.
-### Added
-
 - CI enforces the contribution standard, not just the code. A `branch-name` job rejects PR branches that do not match `<type>/<kebab-case>`. commitlint (conventional commits; the body line limit is lifted to 200 because dependabot's own commit bodies carry long URLs that cannot be edited) runs on every PR. Per-layer coverage floors in `scripts/coverage-floor.mjs` replace a single aggregate number that lied in both directions — `classification.ts` is held to 95%, the extension body to 30% because its wiring is driven by the e2e run rather than unit tests.
 - CodeQL security scan on PRs and main. The classifier parses third-party error strings on user machines; the scan is on-topic, not ceremony.
 - Stale bot (30 days to stale, 7 to close, `keep` label exempts), first-interaction greetings on issues and PRs, and `CODEOWNERS` so review assignment never silently falls through.
@@ -134,7 +134,8 @@ The first draft of this release shipped a test suite whose CHANGELOG entry claim
 
 Those change the cost and safety story and are not in this release.
 
-[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/liyihang866/pi-retry-sentinel/compare/v0.1.2...v0.2.0
