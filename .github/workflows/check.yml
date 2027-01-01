@@ -50,7 +50,7 @@ jobs:
       # TypeScript source and the lockfile adds churn), so cache by hash of
       # package.json instead.
       - name: Cache npm
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
